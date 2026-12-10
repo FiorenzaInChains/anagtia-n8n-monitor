@@ -74,6 +74,24 @@ Ready-to-import CSV templates are provided in `docs/`:
 - **PostgreSQL / Redis Backend Option:** Swap Google Sheets for PostgreSQL/Redis when scaling past ~50 high-frequency targets to eliminate API rate limits.
 - **Context-Aware AI Diagnostics (Optional V3):** Integrate a local LLM (e.g., via Ollama) to enrich `incident_opened` alerts with root-cause hints **after** capturing sanitized error bodies or tailed service logs, running asynchronously under a strict timeout so critical alerts are never delayed.
 
+## 📁 Repository Structure
+
+```text
+anagtia-n8n-monitor/
+├── LICENSE
+├── README.md
+├── service.png                          # V1.1 workflow screenshot
+├── service_v2.png                       # V2 workflow screenshot
+├── docs/
+│   ├── CLOUD_DEPLOYMENT.md              # Docker, PaaS, Kubernetes & hardening guide
+│   ├── DESIGN_DECISIONS.md              # Architecture & V1 -> V2 trade-offs
+│   ├── incident_log_template.csv        # Google Sheets template (Incident_Log tab)
+│   └── services_template.csv            # Google Sheets template (Services tab)
+└── workflows/
+    ├── anagtia_v1.1_workflow.json       # V1.1 zero-dependency PoC
+    └── anagtia_v2_workflow.json         # V2 stateful incident & uptime monitor
+```
+
 ## 📸 Workflow Screenshots
 
 ### V2 — Stateful Incident & Uptime Monitor
