@@ -1,99 +1,88 @@
-# 🐍 Project Anagtia - Service Monitor (n8n PoC)
+# 🐍 Project Anagtia - Service & Incident Monitor (n8n)
 
-This is a Proof of Concept (PoC) project demonstrating automated, dual-protocol service monitoring and incident routing built on **n8n**. The workflow checks the health of both **HTTP APIs** and **SSH server services**, filters transient glitches using a collective retry pass, and delivers team-routed HTML digest alerts.
+**Anagtia** is an open-source, dual-protocol (**HTTP + SSH**) monitoring and incident management framework built on **n8n**. It starts from a zero-dependency Proof of Concept (**V1**) and evolves into a stateful, production-oriented uptime and SLA monitor (**V2**) with latency thresholds, cooldown deduplication, downtime calculation, and multi-channel escalation (Slack + Email).
 
 > **Why "Anagtia"?**
 > Named after the ancient Samnite goddess of healing and protection (whose sacred animal was the snake), *Anagtia* acts as the silent guardian of your IT infrastructure—monitoring services, filtering noise, and notifying the right teams before minor issues turn into prolonged outages.
 
-## 💡 Why this project?
-While standalone tools like Uptime Kuma or UptimeRobot are great for basic uptime checks, they operate as closed silos. **Anagtia** models monitoring as a **modular orchestration workflow** inside n8n, keeping health checks in the same platform used for ticketing, chatops, and automated remediation.
+---
 
-Key architectural highlights:
-* **Dual-Protocol Routing (HTTP + SSH):** Uses a Switch node (`RouteCheckType`) to check both web endpoints (HTTP status codes) and server-level services (SSH commands, mocked in this PoC).
-* **Collective Anti-Flapping Retry:** Instead of pausing 60 seconds inside a sequential loop for every single failed host, all targets are evaluated first, and a **single collective 60-second wait** (`Wait60Sec`) runs only for failed items before re-checking them in `RetryLoop`.
-* **Team-Based Digest Alerting (Anti-Alert Storm):** Confirmed failures are grouped by `owner_team` (or explicit `recipient`) inside `BuildAlertDigest`, sending **one unified HTML summary table per team** instead of flooding inboxes during a broad outage.
-* **Resilient Result Normalization:** `CheckHTTP` enables `fullResponse: true`, `neverError: true`, and a `10000ms` timeout so HTTP 4xx/5xx responses and slow endpoints are captured cleanly without skipping retry logic, while `RecordCheckResult` preserves original metadata across error branches.
-* **Self-Hosted & Portable:** Built with standard n8n nodes so you can download the [JSON workflow](workflows/anagtia_v1.1_workflow.json), import it, and test both HTTP and SSH flows immediately.
+## 📦 Versions: Which one should you use?
 
-## 🎯 Target Audience
-* **Teams adopting n8n:** Organizations consolidating internal IT automations and lightweight monitoring into a single self-hosted tool.
-* **SMBs & Mixed Infrastructures:** Teams needing a visual, low-code monitor covering both HTTP APIs and internal server services without complex custom scripts.
-
-## 🛠️ How it works
-1. **HourlyCheck (Schedule Trigger):** Runs every hour 24/7 (`0 0 * * * *`).
-2. **ListProgram (Code):** Provides the mock service inventory with `program_name`, `type`, `target`, `owner_team`, and `severity`.
-3. **Initial Check Pass (`ProgramLoop` → `RouteCheckType` → `RecordCheckResult`):** Evaluates all HTTP and SSH (mock) targets quickly with no in-loop sleep, normalizing every outcome into a unified schema (`is_up`, `status_code`, `error_detail`).
-4. **FilterFailed & Collective Wait:** If all services are healthy, the run finishes cleanly (`AllOk`). If any failed, `Wait60Sec` pauses once for 60 seconds.
-5. **Retry Pass (`RetryLoop` → `RouteRetryType` → `RecordRetryResult`):** Re-checks only the failed HTTP/SSH services.
-6. **FilterStillDown → BuildAlertDigest → SendUnifiedAlert:** Filters out recovered services (`RecoveredAfterRetry`), groups confirmed outages by team routing matrix, and dispatches one HTML digest email per team.
-
-## ⚙️ Configuration Example (`ListProgram` Node)
-
-In this PoC, monitored services are defined in `ListProgram` so the workflow works out-of-the-box upon import. For production, swap this node with Google Sheets, PostgreSQL, or an external JSON inventory.
-
-*Note: While `SendUnifiedAlert` uses Email in this PoC, `BuildAlertDigest` can easily be wired to Slack, Microsoft Teams, or Telegram nodes in parallel.*
-
-```javascript
-return [
-  {
-    json: {
-      program_name: "Company Website",
-      type: "http",
-      target: "https://www.google.com",
-      owner_team: "web-ops",
-      severity: "warning"
-    }
-  },
-  {
-    json: {
-      program_name: "Management API",
-      type: "http",
-      target: "https://httpbin.org/status/500",
-      owner_team: "backend",
-      severity: "critical"
-    }
-  },
-  {
-    json: {
-      program_name: "Local Database Service",
-      type: "ssh",
-      target: "systemctl is-active postgresql",
-      owner_team: "dba",
-      severity: "critical",
-      recipient: "oncall-dba@example.it" // Optional: overrides default team routing
-    }
-  }
-];
-```
-
-## 📌 Transition to Production
-Currently, SSH checks and SMTP credentials are mocked for safe local testing. To adapt this PoC to a real environment:
-- **SSH Checks:**
-  - *Single server:* Replace `CheckSSH(Mock)` and `CheckSSH(RetryMock)` with n8n's native SSH node (`Execute Command`) and check `code === 0` inside `RecordCheckResult` / `RecordRetryResult`.
-  - *Multi-host fleet:* Because n8n's native SSH node binds to one static credential per node, use an `Execute Command` bastion/Ansible runner with dedicated non-root monitoring keys, or expose authenticated HTTP healthcheck agents over your internal VPN.
-- **Inventory:** Replace `ListProgram` with an external source (PostgreSQL, Google Sheets, or CMDB API) for non-developer maintenance.
-- **Notifications:** Configure `SendUnifiedAlert` with corporate STARTTLS/TLS SMTP credentials (and valid SPF/DKIM records), or add Slack/Teams nodes.
-
-## ⚠️ Known Limitations (PoC Scope)
-To keep this repository transparent and engineering-accurate, please note the following PoC boundaries:
-* **Mocked SSH Execution:** `CheckSSH(Mock)` simulates a healthy response (`"success"`). To test the SSH retry and alert path locally, change `"success"` to `"failed"` in `CheckSSH(Mock)` and `CheckSSH(RetryMock)`.
-* **Stateless Monitoring (No Deduplication):** Without an external state store (Redis/PostgreSQL), a service that stays down across multiple consecutive runs will trigger an alert on each run, and automatic "Recovered" notifications are not sent once it comes back online.
-* **Code-Based PoC Inventory:** `ListProgram` uses a JavaScript Code node for zero-dependency portability rather than an external database.
-
-## ☁️ Cloud Deployment
-Anagtia can run on Docker, PaaS (Cloud Run, AWS Fargate), Kubernetes, or n8n Cloud. For persistence setup (`PostgreSQL` + `N8N_ENCRYPTION_KEY`) and network hardening (VPN, least-privilege access, firewall whitelisting), see the [Cloud Deployment Guide](docs/CLOUD_DEPLOYMENT.md).
-
-For the architectural rationale and trade-offs behind this workflow, see [Architecture & Design Decisions](docs/DESIGN_DECISIONS.md).
-
-## 🔮 Future Improvements
-- **Stateful Deduplication & Recovery Alerts:** Persist service state (`UP`/`DOWN` + `last_alerted_at`) in Redis or PostgreSQL to suppress duplicate hourly alerts and notify teams upon recovery.
-- **Context-Aware AI Diagnostics (Optional V2):** Integrate a local LLM (e.g., via Ollama) **only after** capturing real diagnostic context (sanitized error payloads or tailed service logs), running AI enrichment asynchronously under a strict timeout so critical alerts are never delayed.
-
-## 📸 Workflow Screenshot
-![Workflow Screenshot](service.png)
-
-**Note on the Screenshot:**
-Greyed-out nodes in n8n execution views represent conditional branches that were correctly skipped during that test run (for example, `RecoveredAfterRetry` when services remained down, or `AllOk` when at least one target failed).
+| Feature | **V1.1 (PoC)** | **V2.0 (Stateful & Production)** |
+| :--- | :--- | :--- |
+| **Workflow File** | [`workflows/anagtia_v1.1_workflow.json`](workflows/anagtia_v1.1_workflow.json) | [`workflows/anagtia_v2_workflow.json`](workflows/anagtia_v2_workflow.json) |
+| **Dependencies** | None (runs out-of-the-box) | Google Sheets + Slack + SMTP (+ SSH if enabled) |
+| **Service Inventory** | Hardcoded in `ListProgram` (Code) | Dynamic Google Sheet (`Services` tab) |
+| **Checks Supported** | HTTP status + Mock SSH | HTTP (status + `expected_text` + latency ms) + native SSH |
+| **Anti-Flapping Retry** | Collective 60s wait | Collective 60s wait (`down` only; `degraded` skips retry) |
+| **State & Deduplication** | Stateless (alerts on every run) | Stateful (`incident_opened`, cooldown suppression, recovery) |
+| **Incident History / SLA** | None | Appends transitions & `downtime_minutes` to `Incident_Log` |
+| **Alert Channels** | Team-grouped HTML Email Digest | Real-time **Slack** + Critical **HTML Email Digest** |
 
 ---
-*Disclaimer: All company names, URLs, and email addresses in this repository are entirely fictional and for demonstration purposes only.*
+
+## 🚀 How Anagtia V2 Works
+
+1. **Schedule & Inventory (`HourlyCheck` → `LoadServices` → `NormalizeServices`):**
+   Runs every 15 minutes (`0 */15 * * * *`), reads active targets from the `Services` tab in Google Sheets, and applies safe defaults (`max_latency_ms: 2000`, `cooldown_minutes: 240`).
+2. **Dual-Protocol Check & Latency (`ServiceLoop` → `PrepCheckTimer` → `RouteCheckType` → `RecordCheckResult`):**
+   - **HTTP (`CheckHTTP`):** Uses `fullResponse`, `neverError`, and a `10s` timeout. Verifies `2xx` status codes and optional `expected_text` body matching.
+   - **SSH (`CheckSSH`):** Executes remote service commands via n8n's native SSH node and evaluates exit codes/`stderr`.
+   - Classifies each target as `up`, `degraded` (healthy but latency > `max_latency_ms`), or `down`.
+3. **Collective 60s Anti-Flap Retry (`FilterNeedsRetry` → `Wait60Sec` → `RetryLoop` → `MergeAllResults`):**
+   Healthy and `degraded` targets bypass the wait via `SkipRetry`. Only `down` targets share a **single 60-second collective pause** and are re-verified before merging back.
+4. **Stateful Incident Engine (`EvaluateIncidentState`):**
+   Compares `final_status` against `last_status` persisted in Google Sheets:
+   - `UP / DEGRADED → DOWN`: Opens incident (`incident_opened`), triggers immediate alert & log.
+   - `DOWN → DOWN`: Increments `consecutive_failures`; suppresses spam (`suppressed_cooldown`) until `cooldown_minutes` elapses (`incident_reminder`).
+   - `DOWN → UP / DEGRADED`: Closes incident (`incident_resolved`), calculates `downtime_minutes`, and notifies recovery.
+   - `UP → DEGRADED`: Emits a `latency_degraded` warning on Slack.
+5. **State Sync & Multi-Channel Escalation:**
+   - **Persistence:** Updates `Services` (`UpdateServiceState`) and appends state transitions to `Incident_Log` (`AppendIncidentLog`).
+   - **Slack (`SendSlackNotification`):** Receives all transitions (`opened`, `reminder`, `degraded`, `resolved`) routed to each service's `slack_channel`.
+   - **Email (`BuildEmailDigest` → `SendEmailDigest`):** Sends a consolidated team HTML digest **only** for `critical` outages and recoveries.
+
+---
+
+## 🛠️ Setup Guide (V2)
+
+### 1. Create the Google Sheet (2 Tabs)
+Ready-to-import CSV templates are provided in `docs/`:
+1. Create a new Google Sheet.
+2. Import [`docs/services_template.csv`](docs/services_template.csv) into a tab named **`Services`** (includes all 19 required columns and 3 sample rows, with the SSH sample disabled by default for easy HTTP testing).
+3. Import [`docs/incident_log_template.csv`](docs/incident_log_template.csv) into a second tab named **`Incident_Log`**.
+4. Copy the Spreadsheet ID from the URL and replace `YOUR_GOOGLE_SHEET_ID` in `LoadServices`, `UpdateServiceState`, and `AppendIncidentLog`.
+
+### 2. Configure Credentials in n8n
+- **Google Sheets:** Connect OAuth2 credentials on `LoadServices`, `UpdateServiceState`, and `AppendIncidentLog`.
+- **Slack:** Connect Slack credentials on `SendSlackNotification`.
+- **SMTP:** Connect SMTP credentials on `SendEmailDigest`, set a valid `fromEmail`, and update `TEAM_ROUTING` inside `BuildEmailDigest`.
+- **SSH (Optional):** If enabling `type: ssh` rows, configure SSH credentials on `CheckSSH` and `CheckSSHRetry`.
+
+### 3. Operational Notes
+* **SSH Multi-Host Scope:** n8n's native SSH node binds to one static host credential per node. For a single server, configure it directly; for a multi-host fleet, route SSH targets through a bastion/Ansible runner (`Execute Command` with dedicated non-root keys) or expose authenticated HTTP healthcheck agents over VPN.
+* **V1 Zero-Dependency PoC:** If you want to test the core routing and retry logic without setting up Google Sheets or Slack, import [`workflows/anagtia_v1.1_workflow.json`](workflows/anagtia_v1.1_workflow.json) instead.
+
+---
+
+## ☁️ Cloud Deployment & Architecture Docs
+* **Cloud & Hardening Guide:** See [Cloud Deployment Guide](docs/CLOUD_DEPLOYMENT.md) for Docker, PaaS persistence (`PostgreSQL` + `N8N_ENCRYPTION_KEY`), VPN setup, and least-privilege security.
+* **Architecture & Trade-offs:** See [Architecture & Design Decisions](docs/DESIGN_DECISIONS.md) for the rationale behind the collective retry, state machine, and escalation design.
+
+## 🔮 Future Improvements
+- **PostgreSQL / Redis Backend Option:** Swap Google Sheets for PostgreSQL/Redis when scaling past ~50 high-frequency targets to eliminate API rate limits.
+- **Context-Aware AI Diagnostics (Optional V3):** Integrate a local LLM (e.g., via Ollama) to enrich `incident_opened` alerts with root-cause hints **after** capturing sanitized error bodies or tailed service logs, running asynchronously under a strict timeout so critical alerts are never delayed.
+
+## 📸 Workflow Screenshots
+
+### V2 — Stateful Incident & Uptime Monitor
+![Anagtia V2 Workflow](service_v2.png)
+
+### V1.1 — Proof of Concept (Zero-Dependency)
+![Anagtia V1 Workflow](service.png)
+
+*Note: Greyed-out nodes in n8n execution views represent conditional branches that were correctly skipped during that specific run (e.g., `SkipRetry` when services failed, or `RecoveredAfterRetry` when outages persisted).*
+
+---
+*Disclaimer: All sample company names, URLs, and `@example.com` addresses in this repository are fictional placeholders for demonstration purposes.*

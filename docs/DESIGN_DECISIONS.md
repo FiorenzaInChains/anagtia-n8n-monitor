@@ -1,27 +1,38 @@
 # 🐍 Anagtia - Architecture & Design Decisions
 
-This document explains the architectural choices, trade-offs, and evolution of **Anagtia** (Proof of Concept).
+This document explains the architectural choices, trade-offs, and evolution of **Anagtia** from a stateless Proof of Concept (**V1**) to a stateful incident monitor (**V2**).
 
 ## 1. Core Architectural Philosophy
-* **Orchestration over Silos:** Embedding monitoring inside n8n allows health checks to integrate directly with ticketing, chatops, and automated remediation without maintaining standalone custom scripts.
-* **Collective Retry over In-Loop Blocking:** Waiting 60 seconds inside a per-item loop creates an $O(N \times 60\text{s})$ bottleneck when multiple services fail simultaneously. By separating the *Check Pass* from the *Collective Wait & Retry Pass*, the retry delay remains fixed at ~60 seconds regardless of how many services go down.
-* **Unified Digest Alerting (DRY):** Rather than duplicating email nodes for HTTP and SSH branches (which causes alert storms when 50+ services drop at once), all confirmed outages converge into a single `BuildAlertDigest` node that groups failures by `owner_team` and dispatches one formatted HTML summary per team.
+* **Orchestration over Silos:** Embedding monitoring inside n8n allows health checks to connect directly to ticketing, chatops, and automated remediation without maintaining standalone custom scripts.
+* **Collective Retry over In-Loop Blocking:** Waiting 60 seconds inside a per-item loop creates an $O(N \times 60\text{s})$ bottleneck when multiple services fail simultaneously. Separating the *Check Pass* from the *Collective 60s Wait & Retry Pass* keeps the retry delay fixed at ~60 seconds regardless of outage size.
+* **Unified Digest Alerting (DRY):** Rather than duplicating email nodes across HTTP and SSH branches (which causes inbox floods during broad outages), confirmed failures converge into a team-grouped HTML digest.
 
-## 2. Key Technical Challenges Solved
-1. **HTTP Error Short-Circuiting & Missing Status Codes:** By default, n8n's HTTP Request node throws an error on 4xx/5xx responses and omits `statusCode` from `$json`. Configuring `fullResponse: true`, `neverError: true`, and an explicit `10000ms` timeout ensures HTTP 500s and slow endpoints are cleanly evaluated and retried rather than failing silently or hanging the execution.
-2. **Loop Payload Preservation (`pairedItem` Safety):** Downstream HTTP and Wait nodes overwrite `$json` and can break `pairedItem` tracking on error branches. Using dedicated normalization nodes (`RecordCheckResult` / `RecordRetryResult`) with `$('ProgramLoop').first().json` (safe for `batchSize: 1`) guarantees service names, targets, and error details are never lost.
+## 2. V2 Evolution: Stateful Incident Engine
+Moving from V1 (PoC) to V2 required solving four production monitoring gaps:
 
-## 3. Comparison with Other Approaches
-* **vs. Uptime Kuma / UptimeRobot:** Dedicated uptime tools are faster to set up for pure HTTP/TCP ping monitoring, whereas Anagtia trades simplicity for workflow extensibility (custom team matrices, Jira/Slack orchestration, future log enrichment).
-* **vs. Custom Python/Bash Scripts:** Visual flows lower the maintenance barrier for mixed IT teams and provide built-in execution logs, retry scheduling, and encrypted credential storage.
+### A. Google Sheets as a Lightweight State Store
+* **Why Google Sheets instead of requiring PostgreSQL/Redis out of the box?** For SMBs and low-code IT teams, Google Sheets acts as an instantly editable mini-CMDB (`Services`) and SLA audit trail (`Incident_Log`) with zero database provisioning.
+* **Trade-off:** Google Sheets API has rate limits and higher write latency than a local database. Once monitoring >50–100 high-frequency services (e.g., 1-minute intervals), `LoadServices` / `UpdateServiceState` / `AppendIncidentLog` should be swapped for PostgreSQL or Redis.
 
-## 4. Production Readiness Assessment
-Unlike naive PoCs, Anagtia is intentionally documented with clear boundaries before production adoption:
-* **Inventory Externalization:** Move `ListProgram` out of the Code node into PostgreSQL/Google Sheets/CMDB so non-developers can edit targets safely without touching JavaScript.
-* **Multi-Host Server Checks:** Because n8n's native SSH node only supports one static host credential per node, production deployments should monitor internal servers via lightweight authenticated HTTP healthcheck agents over VPN, or delegate multi-host SSH checks to an Ansible/bastion runner.
-* **State Persistence:** Add Redis/PostgreSQL state tracking to prevent hourly alert repetition and enable recovery notifications.
+### B. State Machine & Anti-Fatigue Cooldown (`EvaluateIncidentState`)
+Comparing `curr_status` against the persisted `last_status` prevents repetitive alerts:
+1. **`incident_opened` (`UP/DEGRADED → DOWN`):** Triggers immediate alert and logs `incident_started_at`.
+2. **`suppressed_cooldown` / `incident_reminder` (`DOWN → DOWN`):** Suppresses repeated alerts until `cooldown_minutes` (default `240`) has elapsed.
+3. **`incident_resolved` (`DOWN → UP/DEGRADED`):** Computes `downtime_minutes` automatically from `incident_started_at`, resets counters, and dispatches recovery notices.
+4. **`latency_degraded` (`UP → DEGRADED`):** Surfaces slow responses (`latency_ms > max_latency_ms`) without triggering an unnecessary 60-second `down` retry cycle.
 
-## 5. Future AI Integration (V2 Strategy)
-Adding a local LLM (e.g., via Ollama) is planned as an optional V2 module, contingent on two architectural safeguards:
-1. **Real Diagnostic Context:** Passing only `"HTTP 500"` to an LLM produces generic hallucinations. V2 must first fetch sanitized error bodies or tail logs (`journalctl`) before prompting the model.
-2. **Non-Blocking Alerting:** Incident alerts must never wait on LLM inference latency or fail if Ollama is down. Immediate alerts should dispatch first, with AI root-cause summaries sent as a follow-up or under a strict timeout with fallback.
+### C. Severity-Based Multi-Channel Escalation
+* **Slack (Real-time Operational Feed):** Receives all transitions (`opened`, `reminder`, `degraded`, `resolved`) routed per `slack_channel`.
+* **Email Digest (Critical Escalation):** Reserved strictly for `severity === "critical"` outages and recoveries (`FilterCriticalEmail`), protecting email inboxes from `warning` or transient `degraded` noise.
+
+### D. Content Verification & Latency Timing
+`PrepCheckTimer` and `PrepRetryTimer` capture `Date.now()` before each check, while `RecordCheckResult` supports optional `expected_text` substring matching—catching "silent failures" where an API returns `HTTP 200` with an error page or empty body.
+
+## 3. Known Architectural Boundaries
+1. **Multi-Host SSH Limitation:** n8n's native SSH node binds to one static host credential per node. Single-host service checks work directly; multi-host fleets should either invoke an Ansible/bastion runner via `Execute Command` (with dedicated non-root keys) or expose authenticated HTTP healthcheck agents over VPN.
+2. **Merge Branch Behavior:** `MergeAllResults` combines `RetryLoop` and `SkipRetry` in `executionOrder: v1`. When modifying the workflow, always validate both edge cases (0 services failing and 100% services failing).
+
+## 4. Future AI Integration (V3 Roadmap)
+Adding a local LLM (e.g., via Ollama) remains planned as an optional V3 enrichment layer, subject to two safeguards:
+1. **Real Diagnostic Context:** Passing only `"HTTP 500"` produces generic hallucinations. V3 must capture sanitized error bodies or tailed logs (`journalctl`) before prompting the model.
+2. **Non-Blocking Alerting:** Incident alerts must never wait on LLM inference latency or fail if Ollama is unreachable. Dispatch the immediate alert first, then send AI root-cause analysis asynchronously or under a strict timeout.

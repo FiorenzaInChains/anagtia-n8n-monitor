@@ -1,0 +1,4 @@
+service_id,enabled,program_name,type,target,expected_text,owner_team,severity,slack_channel,recipient,max_latency_ms,cooldown_minutes,last_status,last_checked_at,last_latency_ms,consecutive_failures,incident_started_at,last_alert_at,last_error
+svc-web-01,true,Company Website,http,https://www.google.com,,web-ops,warning,ops-alerts,,2000,240,up,,,,,,
+svc-api-01,true,Management API,http,https://httpbin.org/status/500,,backend,critical,ops-backend,backend-team@example.com,1500,240,up,,,,,,
+svc-db-01,false,Local Database Service,ssh,systemctl is-active postgresql,,dba,critical,ops-dba,dba-team@example.com,2000,240,up,,,,,,
