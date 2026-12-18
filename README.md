@@ -90,6 +90,7 @@ Ready-to-import CSV templates are provided in `docs/`:
 ## ☁️ Cloud Deployment & Architecture Docs
 * **Cloud & Hardening Guide:** See [Cloud Deployment Guide](docs/CLOUD_DEPLOYMENT.md) for Docker, PaaS persistence (`PostgreSQL` + `N8N_ENCRYPTION_KEY`), VPN setup, and least-privilege security.
 * **Architecture & Trade-offs:** See [Architecture & Design Decisions](docs/DESIGN_DECISIONS.md) for the rationale behind V1 → V2 → V3.
+* **Company Implementation Playbook:** See [Company Implementation Guide](docs/IMPLEMENTATION_GUIDE.md) for VPN topology, Linux `systemd` agent setup, Slack bot scopes, and Dead Man's Switch monitoring.
 
 ## 🔮 Future Improvements
 - **Observability Dashboard:** Connect Grafana or Metabase directly to `anagtia.check_metrics` and `anagtia.incident_log` for uptime % and MTTR charts.
@@ -109,6 +110,7 @@ anagtia-n8n-monitor/
 ├── docs/
 │   ├── CLOUD_DEPLOYMENT.md              # Docker, PaaS, Kubernetes & hardening guide
 │   ├── DESIGN_DECISIONS.md              # Architecture & V1 -> V2 -> V3 trade-offs
+│   ├── IMPLEMENTATION_GUIDE.md        # Step-by-step company rollout & systemd setup
 │   ├── incident_log_template.csv        # V2 Google Sheets template (Incident_Log)
 │   └── services_template.csv            # V2 Google Sheets template (Services)
 ├── v3-stack/
