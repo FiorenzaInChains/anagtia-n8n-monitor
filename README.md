@@ -3,7 +3,7 @@
 **Anagtia** is an open-source, multi-protocol monitoring and incident management framework built on **n8n**. It evolves across three progressive architectures:
 * **V1.1:** Zero-dependency Proof of Concept (`HTTP` + Mock `SSH`).
 * **V2.0:** Stateful incident & SLA monitor backed by **Google Sheets**, **Slack**, and **Email**.
-* **V3.0:** Production-grade monitor backed by **PostgreSQL**, a lightweight **multi-host Python agent**, recovery hysteresis, unified Slack threading, and non-blocking local **Ollama AI** root-cause analysis.
+* **V3.1:** Production-grade monitor backed by **PostgreSQL** (with TTL lease locking and atomic `UPDATE ... RETURNING` transitions), a lightweight **multi-host Python agent**, recovery hysteresis, unified Slack threading, and cached non-blocking **Ollama AI** root-cause analysis.
 
 > **Official n8n Community Templates:** [Import Anagtia V2 (Google Sheets)](https://n8n.io/workflows/23494-monitor-http-and-ssh-services-with-retry-logic-and-email-digests/) · [Import Anagtia V3 (PostgreSQL + Local AI)](https://n8n.io/workflows/25534-monitor-incidents-and-send-alerts-with-postgresql-slack-and-ollama/)
 
@@ -14,44 +14,45 @@
 
 ## 📦 Versions: Which one should you use?
 
-| Feature | **V1.1 (PoC)** | **V2.0 (Sheets Edition)** | **V3.0 (PostgreSQL + Local AI)** |
+| Feature | **V1.1 (PoC)** | **V2.0 (Sheets Edition)** | **V3.1 (PostgreSQL + Local AI)** |
 | :--- | :--- | :--- | :--- |
 | **Workflow File** | [`anagtia_v1.1_workflow.json`](workflows/anagtia_v1.1_workflow.json) | [`anagtia_v2_workflow.json`](workflows/anagtia_v2_workflow.json) | [`anagtia_v3_workflow.json`](workflows/anagtia_v3_workflow.json) |
 | **n8n Template** | *GitHub only (PoC)* | [Import V2 on n8n](https://n8n.io/workflows/23494-monitor-http-and-ssh-services-with-retry-logic-and-email-digests/) | [Import V3 on n8n](https://n8n.io/workflows/25534-monitor-incidents-and-send-alerts-with-postgresql-slack-and-ollama/) |
 | **Dependencies** | None (out-of-the-box) | Google Sheets + Slack + SMTP (+ SSH) | Docker (`Postgres` + `Ollama` + `Python Agent`) + Slack/SMTP |
 | **Service Inventory** | Hardcoded in `ListProgram` | Google Sheet (`Services` tab) | PostgreSQL (`anagtia.services`) |
 | **Checks Supported** | HTTP + Mock SSH | HTTP (`expected_text` + latency) + native SSH | HTTP (`expected_text` + `error.code`) + Multi-Host Agent (`/health`) |
-| **Anti-Flapping Retry** | Collective 60s wait | Collective 60s wait (`down` only) | Collective 60s wait + `first_failed_at` + **recovery hysteresis** |
-| **State & SLA History** | Stateless | Stateful (`Services` + `Incident_Log`) | Stateful + time-series `check_metrics` + AI logs |
+| **Anti-Flapping & Locking** | Collective 60s wait | Collective 60s wait (`down` only) | Collective 60s wait + `first_failed_at` + **recovery hysteresis** + TTL lease lock |
+| **State & SLA History** | Stateless | Stateful (`Services` + `Incident_Log`) | Atomic SQL (`UPDATE ... RETURNING`) + time-series `check_metrics` + AI logs |
 | **Alert Channels** | Team HTML Email Digest | Real-time Slack + Critical Email Digest | Unified **Slack `thread_ts`** (open/AI/reminder/recovery) + Critical Email |
-| **AI Diagnostics** | None | None | Async **Ollama (`llama3.2:3b`)** with secret/PII redaction |
+| **AI Diagnostics** | None | None | Async **Ollama (`llama3.2:3b`)** + **7-day `ai_cache`** + secret redaction |
 
 ---
 
-## 🚀 How Anagtia V3 Works
+## 🚀 How Anagtia V3.1 Works
 
-1. **Schedule & PostgreSQL Inventory (`Every5MinCheck` → `LoadServicesFromPG` → `NormalizeServices`):**
-   Runs every 5 minutes (`0 */5 * * * *`), loads active targets from `anagtia.services`, and applies thresholds (`max_latency_ms`, `cooldown_minutes`, `recovery_threshold`).
+1. **Execution Lease Lock & Inventory (`Every5MinCheck` → `AcquireExecutionLock` → `LoadServicesFromPG`):**
+   Runs every 5 minutes (`0 */5 * * * *`). Acquires a 4-minute TTL lease in `anagtia.execution_locks` so overlapping runs exit cleanly (`LockBusySkipped`), then loads active targets from `anagtia.services`.
 2. **Dual-Protocol Check (`ServiceLoop` → `PrepCheckTimer` → `RouteCheckType` → `RecordCheckResult`):**
    - **HTTP (`CheckHTTP`):** Captures full status codes (`neverError: true`), optional `expected_text` body matching, `error.code` + `error.message`, and latency in ms.
    - **Multi-Host Agent (`CheckAgent`):** Calls `agent.py` over HTTP with Bearer token Header Auth, overcoming n8n's single-host static SSH credential limit.
    - Records `first_failed_at` **before** the 60s wait so SLA downtime calculations remain exact.
 3. **Collective 60s Anti-Flap Retry (`FilterNeedsRetry` → `Wait60Sec` → `RetryLoop` → `MergeAllResults`):**
    Healthy and `degraded` targets skip via `SkipRetry`; only `down` targets share a single 60-second collective pause before re-verification.
-4. **Stateful Incident Engine with Hysteresis (`EvaluateIncidentState`):**
+4. **Atomic State Engine & Lock Release (`AtomicUpdateServiceState` → `DeriveActionFlags` → `ReleaseExecutionLock`):**
+   Executes a single atomic PostgreSQL `UPDATE ... FOR UPDATE ... RETURNING` to update streaks and hysteresis directly in the database without read-modify-write races:
    - `incident_opened` (`UP/DEGRADED → DOWN`): Opens incident, logs event, triggers immediate alert + async AI branch.
    - `suppressed_cooldown` / `incident_reminder` (`DOWN → DOWN`): Suppresses duplicates until `cooldown_minutes` elapses.
    - `recovering_pending` / `incident_resolved` (`DOWN → UP`): Requires `recovery_threshold` consecutive healthy checks before resolving and computing exact `downtime_minutes`.
    - `latency_degraded` (`UP → DEGRADED`): Warns on slow responses without triggering a `down` retry cycle.
-   - Persists time-series metrics (`SaveCheckMetric`), live state (`UpdateServiceState`), and SLA transitions (`AppendIncidentLog`).
-5. **Unified Slack Threading & Non-Blocking Ollama AI (`FilterNotify` & `FilterRunAI`):**
+   - Releases the execution lease lock and persists time-series metrics (`SaveCheckMetric`) and SLA transitions (`AppendIncidentLog`).
+5. **Unified Slack Threading & Cached Non-Blocking Ollama AI (`FilterNotify` & `FilterRunAI`):**
    - Alerts dispatch immediately (AI latency never blocks incident notifications).
    - `SaveSlackThreadTs` stores Slack's `ts` on `incident_opened` so reminders, recoveries, and AI diagnostics all reply inside the **same Slack thread**.
-   - On `incident_opened`, `AILoop` fetches sanitized agent `/logs` (or HTTP error excerpts), redacts tokens/passwords/emails (`RedactAndBuildPrompt`), queries local **Ollama (`llama3.2:3b`)**, updates `incident_log.ai_analysis`, and posts the root-cause summary + 3 next checks into the Slack thread.
+   - On `incident_opened`, `AILoop` fetches sanitized agent `/logs` (or HTTP error excerpts), redacts tokens/passwords/emails (`BuildPromptAndSignature`), computes a normalized `error_signature`, and checks **`anagtia.ai_cache`** (7-day TTL). **Cache HIT** reuses the stored analysis immediately (`hit_count + 1`); **Cache MISS** queries local **Ollama (`llama3.2:3b`)** with a 30s timeout, caches valid diagnoses, updates `incident_log.ai_analysis`, and replies in Slack.
 
 ---
 
-## 🐳 Quick Start (V3 Docker Stack)
+## 🐳 Quick Start (V3.1 Docker Stack)
 
 A complete local/VPS stack is included in [`v3-stack/`](v3-stack):
 
@@ -67,10 +68,11 @@ A complete local/VPS stack is included in [`v3-stack/`](v3-stack):
    docker compose up -d --build
    docker compose exec ollama ollama pull llama3.2:3b
    ```
-   `init.sql` automatically creates the `anagtia` schema (`services`, `incident_log`, `check_metrics`) and seeds 4 demo targets (`Company Website`, `Management API` HTTP 500, healthy `postgresql` agent, and failing `payments-worker` agent).
+   `init.sql` automatically creates the full V3.1 `anagtia` schema (`services`, `incident_log`, `check_metrics`, `execution_locks`, `ai_cache`) and seeds 4 demo targets (`Company Website`, `Management API` HTTP 500, healthy `postgresql` agent, and failing `payments-worker` agent).
+   *(Upgrading an existing V3.0 database? Run `v3-stack/migrations_v3_1.sql` once against Postgres).*
 
 3. **Import & configure in n8n (`http://localhost:5678`):**
-   - Import [`workflows/anagtia_v3_workflow.json`](workflows/anagtia_v3_workflow.json) (or directly from the [official n8n V3 template](https://n8n.io/workflows/25534-monitor-incidents-and-send-alerts-with-postgresql-slack-and-ollama/)).
+   - Import [`workflows/anagtia_v3_workflow.json`](workflows/anagtia_v3_workflow.json) (or from the [official n8n V3 template](https://n8n.io/workflows/25534-monitor-incidents-and-send-alerts-with-postgresql-slack-and-ollama/)).
    - Create one **PostgreSQL** credential (`host: postgres`, `db: n8n`, `user: n8n`, `port: 5432`) and assign it to the Postgres nodes.
    - Create one **Header Auth** credential (`Name: Authorization`, `Value: Bearer <ANAGTIA_AGENT_TOKEN>`) and assign it to `CheckAgent`, `CheckAgentRetry`, and `FetchAgentLogs`.
    - Connect **Slack** and **SMTP** credentials (or deactivate those 3 notification nodes temporarily for local AI/DB testing).
@@ -92,12 +94,11 @@ Ready-to-import CSV templates are provided in `docs/`:
 
 ## ☁️ Cloud Deployment & Architecture Docs
 * **Cloud & Hardening Guide:** See [Cloud Deployment Guide](docs/CLOUD_DEPLOYMENT.md) for Docker, PaaS persistence (`PostgreSQL` + `N8N_ENCRYPTION_KEY`), VPN setup, and least-privilege security.
-* **Architecture & Trade-offs:** See [Architecture & Design Decisions](docs/DESIGN_DECISIONS.md) for the rationale behind V1 → V2 → V3.
+* **Architecture & Trade-offs:** See [Architecture & Design Decisions](docs/DESIGN_DECISIONS.md) for the rationale behind V1 → V2 → V3.1.
 * **Company Implementation Playbook:** See [Company Implementation Guide](docs/IMPLEMENTATION_GUIDE.md) for VPN topology, Linux `systemd` agent setup, Slack bot scopes, and Dead Man's Switch monitoring.
 
 ## 🔮 Future Improvements
 - **Observability Dashboard:** Connect Grafana or Metabase directly to `anagtia.check_metrics` and `anagtia.incident_log` for uptime % and MTTR charts.
-- **Database Concurrency Lock:** Add PostgreSQL advisory locks (`pg_try_advisory_lock`) for sub-minute monitoring schedules on large fleets.
 - **Controlled Auto-Remediation:** Trigger safe runbooks (e.g., container/service restart with max-retry caps) via signed agent endpoints.
 
 ## 📁 Repository Structure
@@ -109,30 +110,31 @@ anagtia-n8n-monitor/
 ├── README.md
 ├── service.png                          # V1.1 workflow screenshot
 ├── service_v2.png                       # V2.0 workflow screenshot
-├── service_v3.png                       # V3.0 workflow screenshot
+├── service_v3.png                       # V3.1 workflow screenshot
 ├── docs/
 │   ├── CLOUD_DEPLOYMENT.md              # Docker, PaaS, Kubernetes & hardening guide
-│   ├── DESIGN_DECISIONS.md              # Architecture & V1 -> V2 -> V3 trade-offs
-│   ├── IMPLEMENTATION_GUIDE.md        # Step-by-step company rollout & systemd setup
+│   ├── DESIGN_DECISIONS.md              # Architecture & V1 -> V2 -> V3.1 trade-offs
+│   ├── IMPLEMENTATION_GUIDE.md          # Step-by-step company rollout & systemd setup
 │   ├── incident_log_template.csv        # V2 Google Sheets template (Incident_Log)
 │   └── services_template.csv            # V2 Google Sheets template (Services)
 ├── v3-stack/
 │   ├── .env.v3.example                  # Sample environment variables for V3
 │   ├── docker-compose.yml               # PostgreSQL + n8n + Ollama + Python Agent
-│   ├── init.sql                         # PostgreSQL schema ('anagtia') & seed targets
+│   ├── init.sql                         # Full V3.1 PostgreSQL schema & seed targets
+│   ├── migrations_v3_1.sql              # Incremental migration for V3.0 -> V3.1
 │   └── agent/
 │       ├── Dockerfile                   # Non-root Python 3.12 Alpine container
 │       └── agent.py                     # Zero-dependency HTTP health & log agent
 └── workflows/
     ├── anagtia_v1.1_workflow.json       # V1.1 zero-dependency PoC
     ├── anagtia_v2_workflow.json         # V2.0 Google Sheets stateful monitor
-    └── anagtia_v3_workflow.json         # V3.0 PostgreSQL + Agent + Ollama AI
+    └── anagtia_v3_workflow.json         # V3.1 Atomic PostgreSQL + Agent + Cached Ollama AI
 ```
 
 ## 📸 Workflow Screenshots
 
-### V3.0 — PostgreSQL, Multi-Host Agent & Local AI (Ollama)
-![Anagtia V3 Workflow](service_v3.png)
+### V3.1 — Atomic PostgreSQL, Multi-Host Agent & Cached Local AI (Ollama)
+![Anagtia V3.1 Workflow](service_v3.png)
 
 ### V2.0 — Stateful Incident & Uptime Monitor (Google Sheets)
 ![Anagtia V2 Workflow](service_v2.png)

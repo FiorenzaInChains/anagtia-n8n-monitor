@@ -1,25 +1,61 @@
 {
-  "name": "🐍 Anagtia v3 - PostgreSQL & Local AI Incident Monitor",
+  "name": "🐍 Anagtia v3.1 - Atomic PostgreSQL & Cached Local AI Monitor",
   "nodes": [
     {
       "parameters": {
         "rule": {
-          "interval": [
-            {
-              "field": "cronExpression",
-              "expression": "0 */5 * * * *"
-            }
-          ]
+          "interval": [{ "field": "cronExpression", "expression": "0 */5 * * * *" }]
         }
       },
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.4,
-      "position": [
-        560,
-        560
-      ],
-      "id": "a4826335-6264-47c4-9ed7-c8e4048ced2e",
+      "position": [1344, 1440],
+      "id": "3e100001-0000-4000-8000-000000000001",
       "name": "Every5MinCheck"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE anagtia.execution_locks\nSET locked_until = NOW() + INTERVAL '4 minutes',\n    locked_by = $1\nWHERE lock_name = 'main_monitor_loop'\n  AND locked_until < NOW()\nRETURNING lock_name, locked_by, locked_until;",
+        "options": {
+          "queryReplacement": "={{ [$execution.id] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [1568, 1440],
+      "id": "3e100001-0000-4000-8000-000000000002",
+      "name": "AcquireExecutionLock",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 4 },
+          "conditions": [
+            {
+              "id": "3f100001-0000-4000-8000-000000000001",
+              "leftValue": "={{ Boolean($json.lock_name) }}",
+              "operator": { "type": "boolean", "operation": "true", "singleValue": true }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [1792, 1440],
+      "id": "3e100001-0000-4000-8000-000000000003",
+      "name": "CheckLockAcquired"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [2032, 1632],
+      "id": "3e100001-0000-4000-8000-000000000004",
+      "name": "LockBusySkipped"
     },
     {
       "parameters": {
@@ -29,51 +65,37 @@
       },
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
-      "position": [
-        784,
-        560
-      ],
-      "id": "e1a0f477-3dd0-4ae8-8ba9-b545108bb892",
+      "position": [2032, 1424],
+      "id": "3e100001-0000-4000-8000-000000000005",
       "name": "LoadServicesFromPG"
     },
     {
       "parameters": {
-        "jsCode": "// Normalize database rows and apply safe runtime defaults\nreturn $input.all().map(({ json: row }) => ({\n  json: {\n    service_id: String(row.service_id),\n    program_name: String(row.program_name || 'Unnamed Service'),\n    type: String(row.type || 'http').trim().toLowerCase(),\n    target: String(row.target || '').trim(),\n    expected_text: String(row.expected_text || '').trim(),\n    owner_team: String(row.owner_team || 'default').trim(),\n    severity: String(row.severity || 'warning').trim().toLowerCase(),\n    slack_channel: String(row.slack_channel || 'ops-alerts').trim().replace(/^#/, ''),\n    recipient: String(row.recipient || '').trim(),\n    max_latency_ms: Number(row.max_latency_ms) > 0 ? Number(row.max_latency_ms) : 2000,\n    cooldown_minutes: Number(row.cooldown_minutes) > 0 ? Number(row.cooldown_minutes) : 240,\n    recovery_threshold: Number(row.recovery_threshold) > 0 ? Number(row.recovery_threshold) : 2,\n    last_status: String(row.last_status || 'up').trim().toLowerCase(),\n    consecutive_failures: Number(row.consecutive_failures) || 0,\n    consecutive_successes: Number(row.consecutive_successes) || 0,\n    incident_started_at: row.incident_started_at ? String(row.incident_started_at) : '',\n    last_alert_at: row.last_alert_at ? String(row.last_alert_at) : '',\n    slack_thread_ts: String(row.slack_thread_ts || '').trim(),\n    slack_channel_id: String(row.slack_channel_id || '').trim()\n  }\n}));"
+        "jsCode": "return $input.all().map(({ json: row }) => ({\n  json: {\n    service_id: String(row.service_id),\n    program_name: String(row.program_name || 'Unnamed Service'),\n    type: String(row.type || 'http').trim().toLowerCase(),\n    target: String(row.target || '').trim(),\n    expected_text: String(row.expected_text || '').trim(),\n    owner_team: String(row.owner_team || 'default').trim(),\n    severity: String(row.severity || 'warning').trim().toLowerCase(),\n    slack_channel: String(row.slack_channel || 'ops-alerts').trim().replace(/^#/, ''),\n    recipient: String(row.recipient || '').trim(),\n    max_latency_ms: Number(row.max_latency_ms) > 0 ? Number(row.max_latency_ms) : 2000,\n    cooldown_minutes: Number(row.cooldown_minutes) > 0 ? Number(row.cooldown_minutes) : 240,\n    recovery_threshold: Number(row.recovery_threshold) > 0 ? Number(row.recovery_threshold) : 2\n  }\n}));"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [
-        1008,
-        560
-      ],
-      "id": "2b7f7696-669f-412e-9e8d-ab96f6d5f6ef",
+      "position": [2256, 1424],
+      "id": "3e100001-0000-4000-8000-000000000006",
       "name": "NormalizeServices"
     },
     {
-      "parameters": {
-        "options": {}
-      },
+      "parameters": { "options": {} },
       "type": "n8n-nodes-base.splitInBatches",
       "typeVersion": 3,
-      "position": [
-        1248,
-        560
-      ],
-      "id": "3914b5ed-c0db-48ed-8b14-3337d9b761e7",
+      "position": [2496, 1424],
+      "id": "3e100001-0000-4000-8000-000000000007",
       "name": "ServiceLoop"
     },
     {
       "parameters": {
         "mode": "runOnceForEachItem",
-        "jsCode": "return {\n  json: {\n    ...$json,\n    _started_at: Date.now()\n  }\n};"
+        "jsCode": "return { json: { ...$json, _started_at: Date.now() } };"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [
-        1472,
-        720
-      ],
-      "id": "e1db2f88-edbc-4064-b680-6c656eeac488",
+      "position": [2720, 1584],
+      "id": "3e100001-0000-4000-8000-000000000008",
       "name": "PrepCheckTimer"
     },
     {
@@ -82,45 +104,15 @@
           "values": [
             {
               "conditions": {
-                "options": {
-                  "caseSensitive": true,
-                  "leftValue": "",
-                  "typeValidation": "strict",
-                  "version": 4
-                },
-                "conditions": [
-                  {
-                    "leftValue": "={{ $json.type }}",
-                    "rightValue": "http",
-                    "operator": {
-                      "type": "string",
-                      "operation": "equals"
-                    },
-                    "id": "3b100001-0000-4000-8000-000000000001"
-                  }
-                ],
+                "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 4 },
+                "conditions": [{ "leftValue": "={{ $json.type }}", "rightValue": "http", "operator": { "type": "string", "operation": "equals" }, "id": "3f100001-0000-4000-8000-000000000002" }],
                 "combinator": "and"
               }
             },
             {
               "conditions": {
-                "options": {
-                  "caseSensitive": true,
-                  "leftValue": "",
-                  "typeValidation": "strict",
-                  "version": 4
-                },
-                "conditions": [
-                  {
-                    "leftValue": "={{ $json.type }}",
-                    "rightValue": "agent",
-                    "operator": {
-                      "type": "string",
-                      "operation": "equals"
-                    },
-                    "id": "3b100001-0000-4000-8000-000000000002"
-                  }
-                ],
+                "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 4 },
+                "conditions": [{ "leftValue": "={{ $json.type }}", "rightValue": "agent", "operator": { "type": "string", "operation": "equals" }, "id": "3f100001-0000-4000-8000-000000000003" }],
                 "combinator": "and"
               }
             }
@@ -130,33 +122,19 @@
       },
       "type": "n8n-nodes-base.switch",
       "typeVersion": 3.5,
-      "position": [
-        1696,
-        720
-      ],
-      "id": "52a389b2-d852-4b15-9539-7caa182617e9",
+      "position": [2944, 1584],
+      "id": "3e100001-0000-4000-8000-000000000009",
       "name": "RouteCheckType"
     },
     {
       "parameters": {
         "url": "={{ $json.target }}",
-        "options": {
-          "response": {
-            "response": {
-              "fullResponse": true,
-              "neverError": true
-            }
-          },
-          "timeout": 10000
-        }
+        "options": { "response": { "response": { "fullResponse": true, "neverError": true } }, "timeout": 10000 }
       },
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
-      "position": [
-        1936,
-        624
-      ],
-      "id": "e5e5b5e9-9601-428b-9b77-f119d95cd4ad",
+      "position": [3184, 1488],
+      "id": "3e100001-0000-4000-8000-000000000010",
       "name": "CheckHTTP",
       "onError": "continueErrorOutput"
     },
@@ -165,97 +143,55 @@
         "url": "={{ $json.target }}",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
-        "options": {
-          "response": {
-            "response": {
-              "fullResponse": true,
-              "neverError": true
-            }
-          },
-          "timeout": 10000
-        }
+        "options": { "response": { "response": { "fullResponse": true, "neverError": true } }, "timeout": 10000 }
       },
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
-      "position": [
-        1936,
-        832
-      ],
-      "id": "002ecc14-4e08-4f77-a85f-eaa8317a4518",
+      "position": [3184, 1696],
+      "id": "3e100001-0000-4000-8000-000000000011",
       "name": "CheckAgent",
       "onError": "continueErrorOutput"
     },
     {
       "parameters": {
-        "jsCode": "const meta = $('PrepCheckTimer').first().json;\nconst result = $input.first().json || {};\n\nconst nowIso = new Date().toISOString();\nconst latencyMs = Math.max(1, Date.now() - (meta._started_at || Date.now()));\nconst statusCode = typeof result.statusCode === 'number' ? result.statusCode : null;\nconst hasNetworkError = Boolean(result.error) || (statusCode === null && Boolean(result.message));\n\n// Capture both error.code (e.g. ECONNREFUSED, ETIMEDOUT) and error.message\nconst errCode = result.error?.code ? `[${result.error.code}] ` : '';\nconst errText = result.error?.message || (hasNetworkError ? result.message : null);\nconst networkErrorDetail = errText ? `${errCode}${errText}` : null;\n\nconst rawBody = result.body !== undefined ? result.body : result.data;\nconst bodyText = typeof rawBody === 'string' ? rawBody : JSON.stringify(rawBody ?? '');\n\nlet isUp = false;\nlet detail = '';\nlet hostSystem = null;\n\nif (meta.type === 'http') {\n  const httpOk = !hasNetworkError && statusCode !== null && statusCode >= 200 && statusCode < 300;\n  if (!httpOk) {\n    detail = networkErrorDetail || (statusCode !== null ? `HTTP ${statusCode}` : 'HTTP request failed');\n  } else if (meta.expected_text && !bodyText.includes(meta.expected_text)) {\n    detail = `Expected body text \"${meta.expected_text}\" not found`;\n  } else {\n    isUp = true;\n  }\n} else if (meta.type === 'agent') {\n  const parsedBody = typeof rawBody === 'object' && rawBody !== null ? rawBody : {};\n  hostSystem = parsedBody.system || null;\n  const agentOk = !hasNetworkError && statusCode === 200 && parsedBody.status === 'up';\n  if (agentOk) {\n    isUp = true;\n  } else {\n    detail = networkErrorDetail || parsedBody.detail || parsedBody.error || (statusCode !== null ? `Agent HTTP ${statusCode}` : 'Agent unreachable');\n  }\n}\n\nlet checkStatus = 'down';\nif (isUp) {\n  checkStatus = latencyMs > meta.max_latency_ms ? 'degraded' : 'up';\n  if (checkStatus === 'degraded') {\n    detail = `High latency: ${latencyMs}ms (threshold ${meta.max_latency_ms}ms)`;\n  }\n}\n\nconst { _started_at, ...cleanMeta } = meta;\n\nreturn [{\n  json: {\n    ...cleanMeta,\n    check_status: checkStatus,\n    final_status: checkStatus,\n    latency_ms: latencyMs,\n    status_code: statusCode,\n    error_detail: detail,\n    error_body_excerpt: isUp ? '' : bodyText.slice(0, 1200),\n    host_system: hostSystem,\n    // Save failure timestamp BEFORE the 60s wait so downtime SLA is exact\n    first_failed_at: checkStatus === 'down' ? nowIso : '',\n    checked_at: nowIso\n  }\n}];"
+        "jsCode": "const meta = $('PrepCheckTimer').first().json;\nconst result = $input.first().json || {};\n\nconst nowIso = new Date().toISOString();\nconst latencyMs = Math.max(1, Date.now() - (meta._started_at || Date.now()));\nconst statusCode = typeof result.statusCode === 'number' ? result.statusCode : null;\nconst hasNetworkError = Boolean(result.error) || (statusCode === null && Boolean(result.message));\n\nconst errCode = result.error?.code ? `[${result.error.code}] ` : '';\nconst errText = result.error?.message || (hasNetworkError ? result.message : null);\nconst networkErrorDetail = errText ? `${errCode}${errText}` : null;\n\nconst rawBody = result.body !== undefined ? result.body : result.data;\nconst bodyText = typeof rawBody === 'string' ? rawBody : JSON.stringify(rawBody ?? '');\n\nlet isUp = false;\nlet detail = '';\nlet hostSystem = null;\n\nif (meta.type === 'http') {\n  const httpOk = !hasNetworkError && statusCode !== null && statusCode >= 200 && statusCode < 300;\n  if (!httpOk) {\n    detail = networkErrorDetail || (statusCode !== null ? `HTTP ${statusCode}` : 'HTTP request failed');\n  } else if (meta.expected_text && !bodyText.includes(meta.expected_text)) {\n    detail = `Expected body text \"${meta.expected_text}\" not found`;\n  } else {\n    isUp = true;\n  }\n} else if (meta.type === 'agent') {\n  const parsedBody = typeof rawBody === 'object' && rawBody !== null ? rawBody : {};\n  hostSystem = parsedBody.system || null;\n  const agentOk = !hasNetworkError && statusCode === 200 && parsedBody.status === 'up';\n  if (agentOk) {\n    isUp = true;\n  } else {\n    detail = networkErrorDetail || parsedBody.detail || parsedBody.error || (statusCode !== null ? `Agent HTTP ${statusCode}` : 'Agent unreachable');\n  }\n}\n\nlet checkStatus = 'down';\nif (isUp) {\n  checkStatus = latencyMs > meta.max_latency_ms ? 'degraded' : 'up';\n  if (checkStatus === 'degraded') detail = `High latency: ${latencyMs}ms (threshold ${meta.max_latency_ms}ms)`;\n}\n\nconst { _started_at, ...cleanMeta } = meta;\n\nreturn [{\n  json: {\n    ...cleanMeta,\n    check_status: checkStatus,\n    final_status: checkStatus,\n    latency_ms: latencyMs,\n    status_code: statusCode,\n    error_detail: detail,\n    error_body_excerpt: isUp ? '' : bodyText.slice(0, 1200),\n    host_system: hostSystem,\n    first_failed_at: checkStatus === 'down' ? nowIso : '',\n    checked_at: nowIso\n  }\n}];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [
-        2176,
-        720
-      ],
-      "id": "a9974eda-b571-45af-98db-9eb65728f70b",
+      "position": [3424, 1584],
+      "id": "3e100001-0000-4000-8000-000000000012",
       "name": "RecordCheckResult"
     },
     {
       "parameters": {
         "conditions": {
-          "options": {
-            "caseSensitive": true,
-            "leftValue": "",
-            "typeValidation": "strict",
-            "version": 4
-          },
-          "conditions": [
-            {
-              "id": "3b100001-0000-4000-8000-000000000003",
-              "leftValue": "={{ $json.check_status }}",
-              "rightValue": "down",
-              "operator": {
-                "type": "string",
-                "operation": "equals"
-              }
-            }
-          ],
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 4 },
+          "conditions": [{ "id": "3f100001-0000-4000-8000-000000000004", "leftValue": "={{ $json.check_status }}", "rightValue": "down", "operator": { "type": "string", "operation": "equals" } }],
           "combinator": "and"
         },
         "options": {}
       },
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.4,
-      "position": [
-        2448,
-        560
-      ],
-      "id": "295fe3d0-ba5c-4a00-8849-55d458b98c06",
+      "position": [3696, 1424],
+      "id": "3e100001-0000-4000-8000-000000000013",
       "name": "FilterNeedsRetry"
     },
     {
-      "parameters": {
-        "amount": 60
-      },
+      "parameters": { "amount": 60 },
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
-      "position": [
-        2688,
-        416
-      ],
-      "id": "9ce1e458-8367-4ca7-b128-bf3bc5cc1118",
+      "position": [3936, 1280],
+      "id": "3e100001-0000-4000-8000-000000000014",
       "name": "Wait60Sec",
-      "webhookId": "292bbb64-e273-4caa-a8da-d729765c6070"
+      "webhookId": "3g100001-0000-4000-8000-000000000001"
     },
     {
-      "parameters": {
-        "options": {}
-      },
+      "parameters": { "options": {} },
       "type": "n8n-nodes-base.splitInBatches",
       "typeVersion": 3,
-      "position": [
-        2912,
-        416
-      ],
-      "id": "affa1db7-a9d5-431d-9cee-bf50a48a743a",
+      "position": [4160, 1280],
+      "id": "3e100001-0000-4000-8000-000000000015",
       "name": "RetryLoop"
     },
     {
@@ -265,11 +201,8 @@
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [
-        3136,
-        592
-      ],
-      "id": "4f3bb177-d7d6-4d59-8028-9b70d11356fd",
+      "position": [4384, 1456],
+      "id": "3e100001-0000-4000-8000-000000000016",
       "name": "PrepRetryTimer"
     },
     {
@@ -278,45 +211,15 @@
           "values": [
             {
               "conditions": {
-                "options": {
-                  "caseSensitive": true,
-                  "leftValue": "",
-                  "typeValidation": "strict",
-                  "version": 4
-                },
-                "conditions": [
-                  {
-                    "leftValue": "={{ $json.type }}",
-                    "rightValue": "http",
-                    "operator": {
-                      "type": "string",
-                      "operation": "equals"
-                    },
-                    "id": "3b100001-0000-4000-8000-000000000004"
-                  }
-                ],
+                "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 4 },
+                "conditions": [{ "leftValue": "={{ $json.type }}", "rightValue": "http", "operator": { "type": "string", "operation": "equals" }, "id": "3f100001-0000-4000-8000-000000000005" }],
                 "combinator": "and"
               }
             },
             {
               "conditions": {
-                "options": {
-                  "caseSensitive": true,
-                  "leftValue": "",
-                  "typeValidation": "strict",
-                  "version": 4
-                },
-                "conditions": [
-                  {
-                    "leftValue": "={{ $json.type }}",
-                    "rightValue": "agent",
-                    "operator": {
-                      "type": "string",
-                      "operation": "equals"
-                    },
-                    "id": "3b100001-0000-4000-8000-000000000005"
-                  }
-                ],
+                "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 4 },
+                "conditions": [{ "leftValue": "={{ $json.type }}", "rightValue": "agent", "operator": { "type": "string", "operation": "equals" }, "id": "3f100001-0000-4000-8000-000000000006" }],
                 "combinator": "and"
               }
             }
@@ -326,33 +229,19 @@
       },
       "type": "n8n-nodes-base.switch",
       "typeVersion": 3.5,
-      "position": [
-        3360,
-        592
-      ],
-      "id": "9bc7b582-dbe3-4c87-943f-8bf959ae6907",
+      "position": [4608, 1456],
+      "id": "3e100001-0000-4000-8000-000000000017",
       "name": "RouteRetryType"
     },
     {
       "parameters": {
         "url": "={{ $json.target }}",
-        "options": {
-          "response": {
-            "response": {
-              "fullResponse": true,
-              "neverError": true
-            }
-          },
-          "timeout": 10000
-        }
+        "options": { "response": { "response": { "fullResponse": true, "neverError": true } }, "timeout": 10000 }
       },
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
-      "position": [
-        3600,
-        496
-      ],
-      "id": "adfbecd5-081b-4e8d-826a-0de6256d7855",
+      "position": [4848, 1360],
+      "id": "3e100001-0000-4000-8000-000000000018",
       "name": "CheckHTTPRetry",
       "onError": "continueErrorOutput"
     },
@@ -361,73 +250,78 @@
         "url": "={{ $json.target }}",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
-        "options": {
-          "response": {
-            "response": {
-              "fullResponse": true,
-              "neverError": true
-            }
-          },
-          "timeout": 10000
-        }
+        "options": { "response": { "response": { "fullResponse": true, "neverError": true } }, "timeout": 10000 }
       },
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
-      "position": [
-        3600,
-        704
-      ],
-      "id": "1bb075ef-0e34-4856-81c5-83293a23b9ae",
+      "position": [4848, 1568],
+      "id": "3e100001-0000-4000-8000-000000000019",
       "name": "CheckAgentRetry",
       "onError": "continueErrorOutput"
     },
     {
       "parameters": {
-        "jsCode": "const meta = $('PrepRetryTimer').first().json;\nconst result = $input.first().json || {};\n\nconst latencyMs = Math.max(1, Date.now() - (meta._started_at || Date.now()));\nconst statusCode = typeof result.statusCode === 'number' ? result.statusCode : null;\nconst hasNetworkError = Boolean(result.error) || (statusCode === null && Boolean(result.message));\n\nconst errCode = result.error?.code ? `[${result.error.code}] ` : '';\nconst errText = result.error?.message || (hasNetworkError ? result.message : null);\nconst networkErrorDetail = errText ? `${errCode}${errText}` : null;\n\nconst rawBody = result.body !== undefined ? result.body : result.data;\nconst bodyText = typeof rawBody === 'string' ? rawBody : JSON.stringify(rawBody ?? '');\n\nlet isUp = false;\nlet detail = '';\nlet hostSystem = meta.host_system || null;\n\nif (meta.type === 'http') {\n  const httpOk = !hasNetworkError && statusCode !== null && statusCode >= 200 && statusCode < 300;\n  if (!httpOk) {\n    detail = networkErrorDetail || (statusCode !== null ? `HTTP ${statusCode}` : 'HTTP retry failed');\n  } else if (meta.expected_text && !bodyText.includes(meta.expected_text)) {\n    detail = `Expected body text \"${meta.expected_text}\" not found`;\n  } else {\n    isUp = true;\n  }\n} else if (meta.type === 'agent') {\n  const parsedBody = typeof rawBody === 'object' && rawBody !== null ? rawBody : {};\n  hostSystem = parsedBody.system || hostSystem;\n  const agentOk = !hasNetworkError && statusCode === 200 && parsedBody.status === 'up';\n  if (agentOk) {\n    isUp = true;\n  } else {\n    detail = networkErrorDetail || parsedBody.detail || parsedBody.error || (statusCode !== null ? `Agent HTTP ${statusCode}` : 'Agent retry unreachable');\n  }\n}\n\nlet finalStatus = 'down';\nif (isUp) {\n  finalStatus = latencyMs > meta.max_latency_ms ? 'degraded' : 'up';\n  if (finalStatus === 'degraded') {\n    detail = `Recovered with high latency: ${latencyMs}ms`;\n  }\n}\n\nconst { _started_at, ...cleanMeta } = meta;\n\nreturn [{\n  json: {\n    ...cleanMeta,\n    final_status: finalStatus,\n    latency_ms: latencyMs,\n    status_code: statusCode,\n    error_detail: detail,\n    error_body_excerpt: isUp ? '' : (bodyText.slice(0, 1200) || cleanMeta.error_body_excerpt || ''),\n    host_system: hostSystem,\n    checked_at: new Date().toISOString()\n  }\n}];"
+        "jsCode": "const meta = $('PrepRetryTimer').first().json;\nconst result = $input.first().json || {};\n\nconst latencyMs = Math.max(1, Date.now() - (meta._started_at || Date.now()));\nconst statusCode = typeof result.statusCode === 'number' ? result.statusCode : null;\nconst hasNetworkError = Boolean(result.error) || (statusCode === null && Boolean(result.message));\n\nconst errCode = result.error?.code ? `[${result.error.code}] ` : '';\nconst errText = result.error?.message || (hasNetworkError ? result.message : null);\nconst networkErrorDetail = errText ? `${errCode}${errText}` : null;\n\nconst rawBody = result.body !== undefined ? result.body : result.data;\nconst bodyText = typeof rawBody === 'string' ? rawBody : JSON.stringify(rawBody ?? '');\n\nlet isUp = false;\nlet detail = '';\nlet hostSystem = meta.host_system || null;\n\nif (meta.type === 'http') {\n  const httpOk = !hasNetworkError && statusCode !== null && statusCode >= 200 && statusCode < 300;\n  if (!httpOk) {\n    detail = networkErrorDetail || (statusCode !== null ? `HTTP ${statusCode}` : 'HTTP retry failed');\n  } else if (meta.expected_text && !bodyText.includes(meta.expected_text)) {\n    detail = `Expected body text \"${meta.expected_text}\" not found`;\n  } else {\n    isUp = true;\n  }\n} else if (meta.type === 'agent') {\n  const parsedBody = typeof rawBody === 'object' && rawBody !== null ? rawBody : {};\n  hostSystem = parsedBody.system || hostSystem;\n  const agentOk = !hasNetworkError && statusCode === 200 && parsedBody.status === 'up';\n  if (agentOk) {\n    isUp = true;\n  } else {\n    detail = networkErrorDetail || parsedBody.detail || parsedBody.error || (statusCode !== null ? `Agent HTTP ${statusCode}` : 'Agent retry unreachable');\n  }\n}\n\nlet finalStatus = 'down';\nif (isUp) {\n  finalStatus = latencyMs > meta.max_latency_ms ? 'degraded' : 'up';\n  if (finalStatus === 'degraded') detail = `Recovered with high latency: ${latencyMs}ms`;\n}\n\nconst { _started_at, ...cleanMeta } = meta;\n\nreturn [{\n  json: {\n    ...cleanMeta,\n    final_status: finalStatus,\n    latency_ms: latencyMs,\n    status_code: statusCode,\n    error_detail: detail,\n    error_body_excerpt: isUp ? '' : (bodyText.slice(0, 1200) || cleanMeta.error_body_excerpt || ''),\n    host_system: hostSystem,\n    checked_at: new Date().toISOString()\n  }\n}];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [
-        3840,
-        592
-      ],
-      "id": "514745dd-49b4-429a-88bc-dab51df92c97",
+      "position": [5088, 1456],
+      "id": "3e100001-0000-4000-8000-000000000020",
       "name": "RecordRetryResult"
     },
     {
       "parameters": {},
       "type": "n8n-nodes-base.noOp",
       "typeVersion": 1,
-      "position": [
-        2688,
-        848
-      ],
-      "id": "a0f47bc8-c7e1-431c-8271-c64ba4f77db3",
+      "position": [3936, 1712],
+      "id": "3e100001-0000-4000-8000-000000000021",
       "name": "SkipRetry"
     },
     {
-      "parameters": {},
+      "parameters": { "mode": "append", "options": {} },
       "type": "n8n-nodes-base.merge",
       "typeVersion": 3,
-      "position": [
-        4112,
-        448
-      ],
-      "id": "83ce9973-4660-4798-9453-913441da255c",
+      "position": [5360, 1312],
+      "id": "3e100001-0000-4000-8000-000000000022",
       "name": "MergeAllResults"
     },
     {
       "parameters": {
-        "jsCode": "// Stateful Incident Engine: Cooldown + Recovery Hysteresis + First-Failure Downtime\nconst now = Date.now();\nconst nowIso = new Date(now).toISOString();\n\nreturn $input.all().map(({ json: svc }) => {\n  const prevStatus = (svc.last_status || 'up').toLowerCase();\n  const currMeasured = (svc.final_status || svc.check_status || 'up').toLowerCase();\n  const cooldownMs = (Number(svc.cooldown_minutes) || 240) * 60 * 1000;\n  const recoveryThreshold = Math.max(1, Number(svc.recovery_threshold) || 2);\n  const lastAlertMs = svc.last_alert_at ? Date.parse(svc.last_alert_at) : 0;\n  const cooldownElapsed = !lastAlertMs || Number.isNaN(lastAlertMs) || (now - lastAlertMs >= cooldownMs);\n\n  let currStatus = currMeasured;\n  let action = 'healthy_no_alert';\n  let notify = false;\n  let logEvent = false;\n  let runAi = false;\n  let consecutiveFailures = Number(svc.consecutive_failures) || 0;\n  let consecutiveSuccesses = Number(svc.consecutive_successes) || 0;\n  let incidentStartedAt = svc.incident_started_at || '';\n  let lastAlertAt = svc.last_alert_at || '';\n  let downtimeMinutes = 0;\n\n  if (currMeasured === 'down' && prevStatus !== 'down') {\n    action = 'incident_opened';\n    notify = true;\n    logEvent = true;\n    runAi = true;\n    consecutiveFailures += 1;\n    consecutiveSuccesses = 0;\n    incidentStartedAt = svc.first_failed_at || nowIso;\n    lastAlertAt = nowIso;\n  } else if (currMeasured === 'down' && prevStatus === 'down') {\n    consecutiveFailures += 1;\n    consecutiveSuccesses = 0;\n    if (!incidentStartedAt) incidentStartedAt = svc.first_failed_at || nowIso;\n    if (cooldownElapsed) {\n      action = 'incident_reminder';\n      notify = true;\n      lastAlertAt = nowIso;\n    } else {\n      action = 'suppressed_cooldown';\n    }\n  } else if (currMeasured !== 'down' && prevStatus === 'down') {\n    consecutiveSuccesses += 1;\n    if (consecutiveSuccesses < recoveryThreshold) {\n      currStatus = 'down';\n      action = 'recovering_pending';\n    } else {\n      action = 'incident_resolved';\n      notify = true;\n      logEvent = true;\n      const startedMs = incidentStartedAt ? Date.parse(incidentStartedAt) : 0;\n      downtimeMinutes = startedMs && !Number.isNaN(startedMs)\n        ? Math.max(1, Math.round((now - startedMs) / 60000))\n        : 1;\n      consecutiveFailures = 0;\n      consecutiveSuccesses = 0;\n      incidentStartedAt = '';\n      lastAlertAt = '';\n    }\n  } else if (currMeasured === 'degraded' && prevStatus === 'up') {\n    action = 'latency_degraded';\n    notify = true;\n    logEvent = true;\n    consecutiveFailures = 0;\n    consecutiveSuccesses = 0;\n    lastAlertAt = nowIso;\n  } else {\n    consecutiveFailures = 0;\n    consecutiveSuccesses = 0;\n    if (currMeasured === 'up') incidentStartedAt = '';\n  }\n\n  const sendEmail = notify &&\n    svc.severity === 'critical' &&\n    ['incident_opened', 'incident_reminder', 'incident_resolved'].includes(action);\n\n  return {\n    json: {\n      ...svc,\n      prev_status: prevStatus,\n      curr_status: currStatus,\n      action,\n      notify,\n      log_event: logEvent,\n      run_ai: runAi,\n      send_email: sendEmail,\n      consecutive_failures: consecutiveFailures,\n      consecutive_successes: consecutiveSuccesses,\n      incident_started_at: incidentStartedAt,\n      last_alert_at: lastAlertAt,\n      downtime_minutes: downtimeMinutes,\n      prev_slack_thread_ts: svc.slack_thread_ts || '',\n      prev_slack_channel_id: svc.slack_channel_id || '',\n      checked_at: nowIso\n    }\n  };\n});"
+        "operation": "executeQuery",
+        "query": "UPDATE anagtia.services s\nSET\n  last_status = CASE\n    WHEN $2 = 'down' THEN 'down'\n    WHEN old_s.prev_status = 'down' AND (old_s.prev_successes + 1) < s.recovery_threshold THEN 'down'\n    ELSE $2\n  END,\n  last_checked_at = NULLIF($3, '')::timestamptz,\n  last_latency_ms = $4,\n  consecutive_failures = CASE\n    WHEN $2 = 'down' THEN old_s.prev_failures + 1\n    WHEN old_s.prev_status = 'down' AND (old_s.prev_successes + 1) < s.recovery_threshold THEN old_s.prev_failures\n    ELSE 0\n  END,\n  consecutive_successes = CASE\n    WHEN $2 = 'down' THEN 0\n    WHEN old_s.prev_status = 'down' AND (old_s.prev_successes + 1) < s.recovery_threshold THEN old_s.prev_successes + 1\n    ELSE 0\n  END,\n  incident_started_at = CASE\n    WHEN $2 = 'down' AND old_s.prev_status <> 'down' THEN COALESCE(NULLIF($5, '')::timestamptz, NOW())\n    WHEN $2 = 'down' AND old_s.prev_status = 'down' THEN COALESCE(old_s.prev_incident_started_at, NULLIF($5, '')::timestamptz, NOW())\n    WHEN old_s.prev_status = 'down' AND (old_s.prev_successes + 1) < s.recovery_threshold THEN old_s.prev_incident_started_at\n    ELSE NULL\n  END,\n  last_alert_at = CASE\n    WHEN $2 = 'down' AND old_s.prev_status <> 'down' THEN NOW()\n    WHEN $2 = 'down' AND old_s.prev_status = 'down' AND (old_s.prev_last_alert_at IS NULL OR NOW() - old_s.prev_last_alert_at >= (s.cooldown_minutes * INTERVAL '1 minute')) THEN NOW()\n    WHEN $2 = 'degraded' AND old_s.prev_status = 'up' THEN NOW()\n    WHEN old_s.prev_status = 'down' AND $2 <> 'down' AND (old_s.prev_successes + 1) >= s.recovery_threshold THEN NULL\n    ELSE old_s.prev_last_alert_at\n  END,\n  slack_thread_ts = CASE\n    WHEN old_s.prev_status = 'down' AND $2 <> 'down' AND (old_s.prev_successes + 1) >= s.recovery_threshold THEN ''\n    ELSE old_s.prev_slack_thread_ts\n  END,\n  slack_channel_id = CASE\n    WHEN old_s.prev_status = 'down' AND $2 <> 'down' AND (old_s.prev_successes + 1) >= s.recovery_threshold THEN ''\n    ELSE old_s.prev_slack_channel_id\n  END,\n  last_error = $6,\n  updated_at = NOW()\nFROM (\n  SELECT\n    service_id,\n    last_status AS prev_status,\n    consecutive_failures AS prev_failures,\n    consecutive_successes AS prev_successes,\n    incident_started_at AS prev_incident_started_at,\n    last_alert_at AS prev_last_alert_at,\n    slack_thread_ts AS prev_slack_thread_ts,\n    slack_channel_id AS prev_slack_channel_id\n  FROM anagtia.services\n  WHERE service_id = $1\n  FOR UPDATE\n) old_s\nWHERE s.service_id = old_s.service_id\nRETURNING\n  s.service_id,\n  s.program_name,\n  s.type,\n  s.target,\n  s.owner_team,\n  s.severity,\n  s.slack_channel,\n  s.recipient,\n  s.recovery_threshold,\n  s.cooldown_minutes,\n  old_s.prev_status,\n  s.last_status AS curr_status,\n  s.consecutive_failures,\n  s.consecutive_successes,\n  old_s.prev_slack_thread_ts,\n  old_s.prev_slack_channel_id,\n  s.last_latency_ms AS latency_ms,\n  s.last_error AS error_detail,\n  CASE\n    WHEN $2 = 'down' AND old_s.prev_status <> 'down' THEN 'incident_opened'\n    WHEN $2 = 'down' AND old_s.prev_status = 'down' AND (old_s.prev_last_alert_at IS NULL OR NOW() - old_s.prev_last_alert_at >= (s.cooldown_minutes * INTERVAL '1 minute')) THEN 'incident_reminder'\n    WHEN $2 = 'down' AND old_s.prev_status = 'down' THEN 'suppressed_cooldown'\n    WHEN $2 <> 'down' AND old_s.prev_status = 'down' AND (old_s.prev_successes + 1) < s.recovery_threshold THEN 'recovering_pending'\n    WHEN $2 <> 'down' AND old_s.prev_status = 'down' THEN 'incident_resolved'\n    WHEN $2 = 'degraded' AND old_s.prev_status = 'up' THEN 'latency_degraded'\n    ELSE 'healthy_no_alert'\n  END AS action,\n  CASE\n    WHEN $2 <> 'down' AND old_s.prev_status = 'down' AND (old_s.prev_successes + 1) >= s.recovery_threshold AND old_s.prev_incident_started_at IS NOT NULL\n      THEN GREATEST(1, ROUND(EXTRACT(EPOCH FROM (NOW() - old_s.prev_incident_started_at)) / 60.0))::integer\n    ELSE 0\n  END AS downtime_minutes;",
+        "options": {
+          "queryReplacement": "={{ [$json.service_id, $json.final_status || $json.check_status, $json.checked_at, $json.latency_ms, $json.first_failed_at || '', $json.error_detail || ''] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [5584, 1312],
+      "id": "3e100001-0000-4000-8000-000000000023",
+      "name": "AtomicUpdateServiceState"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Merge atomic DB transition with transient HTTP/Agent context by service_id\nconst rawMap = new Map();\nfor (const item of $('MergeAllResults').all()) {\n  rawMap.set(item.json.service_id, item.json);\n}\n\nreturn $input.all().map(({ json: db }) => {\n  const raw = rawMap.get(db.service_id) || {};\n  const action = db.action || 'healthy_no_alert';\n  const notify = ['incident_opened', 'incident_reminder', 'incident_resolved', 'latency_degraded'].includes(action);\n  const logEvent = ['incident_opened', 'incident_resolved', 'latency_degraded'].includes(action);\n  const runAi = action === 'incident_opened';\n  const sendEmail = notify && db.severity === 'critical' && ['incident_opened', 'incident_reminder', 'incident_resolved'].includes(action);\n\n  return {\n    json: {\n      ...db,\n      status_code: raw.status_code ?? null,\n      error_body_excerpt: raw.error_body_excerpt || '',\n      host_system: raw.host_system || null,\n      checked_at: raw.checked_at || new Date().toISOString(),\n      notify,\n      log_event: logEvent,\n      run_ai: runAi,\n      send_email: sendEmail\n    }\n  };\n});"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [
-        4336,
-        448
-      ],
-      "id": "c5389aec-aa40-482c-87ca-293bf8a09daa",
-      "name": "EvaluateIncidentState"
+      "position": [5808, 1312],
+      "id": "3e100001-0000-4000-8000-000000000024",
+      "name": "DeriveActionFlags"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE anagtia.execution_locks\nSET locked_until = NOW() - INTERVAL '1 second', locked_by = ''\nWHERE lock_name = 'main_monitor_loop' AND locked_by = $1;",
+        "options": {
+          "queryReplacement": "={{ [$execution.id] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [6096, 992],
+      "id": "3e100001-0000-4000-8000-000000000025",
+      "name": "ReleaseExecutionLock"
     },
     {
       "parameters": {
@@ -439,61 +333,23 @@
       },
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
-      "position": [
-        4624,
-        144
-      ],
-      "id": "d0bc295d-90de-4457-8a5b-3a52b44773c0",
+      "position": [6096, 1168],
+      "id": "3e100001-0000-4000-8000-000000000026",
       "name": "SaveCheckMetric"
     },
     {
       "parameters": {
-        "operation": "executeQuery",
-        "query": "UPDATE anagtia.services\nSET\n  last_status = $2,\n  last_checked_at = NULLIF($3, '')::timestamptz,\n  last_latency_ms = $4,\n  consecutive_failures = $5,\n  consecutive_successes = $6,\n  incident_started_at = NULLIF($7, '')::timestamptz,\n  last_alert_at = NULLIF($8, '')::timestamptz,\n  slack_thread_ts = CASE WHEN $9 = 'incident_resolved' THEN '' ELSE slack_thread_ts END,\n  slack_channel_id = CASE WHEN $9 = 'incident_resolved' THEN '' ELSE slack_channel_id END,\n  last_error = $10,\n  updated_at = NOW()\nWHERE service_id = $1;",
-        "options": {
-          "queryReplacement": "={{ [$json.service_id, $json.curr_status, $json.checked_at, $json.latency_ms, $json.consecutive_failures, $json.consecutive_successes, $json.incident_started_at, $json.last_alert_at, $json.action, $json.error_detail] }}"
-        }
-      },
-      "type": "n8n-nodes-base.postgres",
-      "typeVersion": 2.5,
-      "position": [
-        4624,
-        336
-      ],
-      "id": "44ba7b65-6f05-4fa8-aa47-128ab2afc4df",
-      "name": "UpdateServiceState"
-    },
-    {
-      "parameters": {
         "conditions": {
-          "options": {
-            "caseSensitive": true,
-            "leftValue": "",
-            "typeValidation": "strict",
-            "version": 4
-          },
-          "conditions": [
-            {
-              "id": "3b100001-0000-4000-8000-000000000006",
-              "leftValue": "={{ $json.log_event }}",
-              "operator": {
-                "type": "boolean",
-                "operation": "true",
-                "singleValue": true
-              }
-            }
-          ],
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 4 },
+          "conditions": [{ "id": "3f100001-0000-4000-8000-000000000007", "leftValue": "={{ $json.log_event }}", "operator": { "type": "boolean", "operation": "true", "singleValue": true } }],
           "combinator": "and"
         },
         "options": {}
       },
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.4,
-      "position": [
-        4624,
-        528
-      ],
-      "id": "e9510f8e-4821-4600-9d05-56ed3a65c001",
+      "position": [6096, 1360],
+      "id": "3e100001-0000-4000-8000-000000000027",
       "name": "FilterLogEvents"
     },
     {
@@ -506,44 +362,23 @@
       },
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
-      "position": [
-        4864,
-        528
-      ],
-      "id": "3975abd9-2d21-401a-a74a-d17a83c34e1c",
+      "position": [6336, 1360],
+      "id": "3e100001-0000-4000-8000-000000000028",
       "name": "AppendIncidentLog"
     },
     {
       "parameters": {
         "conditions": {
-          "options": {
-            "caseSensitive": true,
-            "leftValue": "",
-            "typeValidation": "strict",
-            "version": 4
-          },
-          "conditions": [
-            {
-              "id": "3b100001-0000-4000-8000-000000000007",
-              "leftValue": "={{ $json.notify }}",
-              "operator": {
-                "type": "boolean",
-                "operation": "true",
-                "singleValue": true
-              }
-            }
-          ],
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 4 },
+          "conditions": [{ "id": "3f100001-0000-4000-8000-000000000008", "leftValue": "={{ $json.notify }}", "operator": { "type": "boolean", "operation": "true", "singleValue": true } }],
           "combinator": "and"
         },
         "options": {}
       },
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.4,
-      "position": [
-        4624,
-        912
-      ],
-      "id": "71786ff0-dee2-4566-9e51-6f93ee6f6e41",
+      "position": [6096, 1776],
+      "id": "3e100001-0000-4000-8000-000000000029",
       "name": "FilterNotify"
     },
     {
@@ -553,66 +388,38 @@
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [
-        4864,
-        848
-      ],
-      "id": "82c6a0ea-a949-4ee8-97dc-366737ab0586",
+      "position": [6336, 1712],
+      "id": "3e100001-0000-4000-8000-000000000030",
       "name": "BuildSlackAlert"
     },
     {
       "parameters": {
         "select": "channel",
-        "channelId": {
-          "__rl": true,
-          "value": "={{ $json.slack_channel }}",
-          "mode": "name"
-        },
+        "channelId": { "__rl": true, "value": "={{ $json.slack_channel }}", "mode": "name" },
         "text": "={{ $json.slack_text }}",
-        "otherOptions": {}
+        "otherOptions": { "thread_ts": "={{ $json.target_thread_ts || undefined }}" }
       },
       "type": "n8n-nodes-base.slack",
       "typeVersion": 2.2,
-      "position": [
-        5104,
-        848
-      ],
-      "id": "820d2c91-96fd-44d2-a852-1e669d3dc404",
+      "position": [6576, 1712],
+      "id": "3e100001-0000-4000-8000-000000000031",
       "name": "SendSlackNotification",
-      "webhookId": "e182575a-51cd-4004-b82e-1ad145071bde",
+      "webhookId": "3g100001-0000-4000-8000-000000000002",
       "onError": "continueRegularOutput"
     },
     {
       "parameters": {
         "conditions": {
-          "options": {
-            "caseSensitive": true,
-            "leftValue": "",
-            "typeValidation": "strict",
-            "version": 4
-          },
-          "conditions": [
-            {
-              "id": "3b100001-0000-4000-8000-000000000008",
-              "leftValue": "={{ Boolean($json.ts) && $('BuildSlackAlert').item.json.action === 'incident_opened' }}",
-              "operator": {
-                "type": "boolean",
-                "operation": "true",
-                "singleValue": true
-              }
-            }
-          ],
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 4 },
+          "conditions": [{ "id": "3f100001-0000-4000-8000-000000000009", "leftValue": "={{ Boolean($json.ts) && $('BuildSlackAlert').item.json.action === 'incident_opened' }}", "operator": { "type": "boolean", "operation": "true", "singleValue": true } }],
           "combinator": "and"
         },
         "options": {}
       },
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.4,
-      "position": [
-        5328,
-        848
-      ],
-      "id": "ff4b33dd-44e5-4974-b016-5b8a37ce234a",
+      "position": [6800, 1712],
+      "id": "3e100001-0000-4000-8000-000000000032",
       "name": "ShouldSaveThreadTs"
     },
     {
@@ -625,57 +432,33 @@
       },
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
-      "position": [
-        5568,
-        848
-      ],
-      "id": "436b0700-f72a-4876-9a08-23a5a629191e",
+      "position": [7040, 1712],
+      "id": "3e100001-0000-4000-8000-000000000033",
       "name": "SaveSlackThreadTs"
     },
     {
       "parameters": {
         "conditions": {
-          "options": {
-            "caseSensitive": true,
-            "leftValue": "",
-            "typeValidation": "strict",
-            "version": 4
-          },
-          "conditions": [
-            {
-              "id": "3b100001-0000-4000-8000-000000000009",
-              "leftValue": "={{ $json.send_email }}",
-              "operator": {
-                "type": "boolean",
-                "operation": "true",
-                "singleValue": true
-              }
-            }
-          ],
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 4 },
+          "conditions": [{ "id": "3f100001-0000-4000-8000-000000000010", "leftValue": "={{ $json.send_email }}", "operator": { "type": "boolean", "operation": "true", "singleValue": true } }],
           "combinator": "and"
         },
         "options": {}
       },
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.4,
-      "position": [
-        4864,
-        1056
-      ],
-      "id": "c39871af-b7e8-40b6-8ef8-99288b1a2b05",
+      "position": [6336, 1920],
+      "id": "3e100001-0000-4000-8000-000000000034",
       "name": "FilterCriticalEmail"
     },
     {
       "parameters": {
-        "jsCode": "const TEAM_ROUTING = {\n  backend: \"backend-team@example.com, it-ops@example.com\",\n  dba: \"dba-team@example.com, it-ops@example.com\",\n  \"web-ops\": \"webops@example.com, it-ops@example.com\",\n  default: \"admin@example.com, it-ops@example.com\"\n};\nconst items = $input.all().map(i => i.json);\nif (items.length === 0) return [];\nconst checkedAt = new Date().toISOString().slice(0, 16).replace(\"T\", \" \") + \" UTC\";\nconst groups = {};\nfor (const svc of items) {\n  const toEmail = svc.recipient || TEAM_ROUTING[svc.owner_team] || TEAM_ROUTING.default;\n  const team = svc.owner_team || \"general\";\n  const key = `${team}::${toEmail}`;\n  if (!groups[key]) groups[key] = { team, to_email: toEmail, services: [] };\n  groups[key].services.push(svc);\n}\nconst esc = (s) => String(s ?? \"\").replace(/&/g, \"&amp;\").replace(/</g, \"&lt;\").replace(/>/g, \"&gt;\");\nreturn Object.values(groups).map(g => {\n  const allResolved = g.services.every(s => s.action === 'incident_resolved');\n  const rows = g.services.map(s => {\n    const res = s.action === 'incident_resolved';\n    const detail = res ? `Recovered after ${s.downtime_minutes} min` : (s.error_detail || 'Check failed');\n    return `<tr><td style=\"padding:8px;border:1px solid #ddd;\"><b>${esc(s.program_name)}</b></td><td style=\"padding:8px;border:1px solid #ddd;\">${esc(s.type.toUpperCase())}</td><td style=\"padding:8px;border:1px solid #ddd;color:${res ? '#15803d' : '#b91c1c'};\"><b>${esc(s.action.toUpperCase())}</b></td><td style=\"padding:8px;border:1px solid #ddd;\">${esc(s.latency_ms)} ms</td><td style=\"padding:8px;border:1px solid #ddd;\">${esc(detail)}</td></tr>`;\n  }).join(\"\");\n  const html = `<h2>🐍 Anagtia v3 Critical Incident Digest</h2><p>Team: <b>${esc(g.team)}</b> &mdash; Events: <b>${g.services.length}</b> (${esc(checkedAt)})</p><table style=\"border-collapse:collapse;width:100%;font-family:Arial,sans-serif;font-size:14px;\"><thead><tr style=\"background:#f3f4f6;text-align:left;\"><th style=\"padding:8px;border:1px solid #ddd;\">Service</th><th style=\"padding:8px;border:1px solid #ddd;\">Type</th><th style=\"padding:8px;border:1px solid #ddd;\">Event</th><th style=\"padding:8px;border:1px solid #ddd;\">Latency</th><th style=\"padding:8px;border:1px solid #ddd;\">Detail</th></tr></thead><tbody>${rows}</tbody></table>`;\n  const names = g.services.map(s => s.program_name).join(\", \");\n  const subject = allResolved ? `✅ [RESOLVED] Anagtia (${g.team}): ${names}` : `🚨 [CRITICAL] Anagtia (${g.team}): ${g.services.length} service(s) down - ${names}`;\n  return { json: { to_email: g.to_email, team: g.team, subject, html } };\n});"
+        "jsCode": "const TEAM_ROUTING = {\n  backend: \"backend-team@example.com, it-ops@example.com\",\n  dba: \"dba-team@example.com, it-ops@example.com\",\n  \"web-ops\": \"webops@example.com, it-ops@example.com\",\n  default: \"admin@example.com, it-ops@example.com\"\n};\nconst items = $input.all().map(i => i.json);\nif (items.length === 0) return [];\nconst checkedAt = new Date().toISOString().slice(0, 16).replace(\"T\", \" \") + \" UTC\";\nconst groups = {};\nfor (const svc of items) {\n  const toEmail = svc.recipient || TEAM_ROUTING[svc.owner_team] || TEAM_ROUTING.default;\n  const team = svc.owner_team || \"general\";\n  const key = `${team}::${toEmail}`;\n  if (!groups[key]) groups[key] = { team, to_email: toEmail, services: [] };\n  groups[key].services.push(svc);\n}\nconst esc = (s) => String(s ?? \"\").replace(/&/g, \"&amp;\").replace(/</g, \"&lt;\").replace(/>/g, \"&gt;\");\nreturn Object.values(groups).map(g => {\n  const allResolved = g.services.every(s => s.action === 'incident_resolved');\n  const rows = g.services.map(s => {\n    const res = s.action === 'incident_resolved';\n    const detail = res ? `Recovered after ${s.downtime_minutes} min` : (s.error_detail || 'Check failed');\n    return `<tr><td style=\"padding:8px;border:1px solid #ddd;\"><b>${esc(s.program_name)}</b></td><td style=\"padding:8px;border:1px solid #ddd;\">${esc(s.type.toUpperCase())}</td><td style=\"padding:8px;border:1px solid #ddd;color:${res ? '#15803d' : '#b91c1c'};\"><b>${esc(s.action.toUpperCase())}</b></td><td style=\"padding:8px;border:1px solid #ddd;\">${esc(s.latency_ms)} ms</td><td style=\"padding:8px;border:1px solid #ddd;\">${esc(detail)}</td></tr>`;\n  }).join(\"\");\n  const html = `<h2>🐍 Anagtia v3.1 Critical Incident Digest</h2><p>Team: <b>${esc(g.team)}</b> &mdash; Events: <b>${g.services.length}</b> (${esc(checkedAt)})</p><table style=\"border-collapse:collapse;width:100%;font-family:Arial,sans-serif;font-size:14px;\"><thead><tr style=\"background:#f3f4f6;text-align:left;\"><th style=\"padding:8px;border:1px solid #ddd;\">Service</th><th style=\"padding:8px;border:1px solid #ddd;\">Type</th><th style=\"padding:8px;border:1px solid #ddd;\">Event</th><th style=\"padding:8px;border:1px solid #ddd;\">Latency</th><th style=\"padding:8px;border:1px solid #ddd;\">Detail</th></tr></thead><tbody>${rows}</tbody></table>`;\n  const names = g.services.map(s => s.program_name).join(\", \");\n  const subject = allResolved ? `✅ [RESOLVED] Anagtia (${g.team}): ${names}` : `🚨 [CRITICAL] Anagtia (${g.team}): ${g.services.length} service(s) down - ${names}`;\n  return { json: { to_email: g.to_email, team: g.team, subject, html } };\n});"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [
-        5104,
-        1056
-      ],
-      "id": "5a245a50-73fb-4500-abf5-7626e97e4e37",
+      "position": [6576, 1920],
+      "id": "3e100001-0000-4000-8000-000000000035",
       "name": "BuildEmailDigest"
     },
     {
@@ -688,59 +471,33 @@
       },
       "type": "n8n-nodes-base.emailSend",
       "typeVersion": 2.1,
-      "position": [
-        5328,
-        1056
-      ],
-      "id": "28606de7-b4be-4d13-9d2a-f9b2768c7448",
+      "position": [6800, 1920],
+      "id": "3e100001-0000-4000-8000-000000000036",
       "name": "SendEmailDigest",
-      "webhookId": "c4041f20-eabf-4ed8-a819-85eac7549c4a",
+      "webhookId": "3g100001-0000-4000-8000-000000000003",
       "onError": "continueRegularOutput"
     },
     {
       "parameters": {
         "conditions": {
-          "options": {
-            "caseSensitive": true,
-            "leftValue": "",
-            "typeValidation": "strict",
-            "version": 4
-          },
-          "conditions": [
-            {
-              "id": "3b100001-0000-4000-8000-000000000010",
-              "leftValue": "={{ $json.run_ai }}",
-              "operator": {
-                "type": "boolean",
-                "operation": "true",
-                "singleValue": true
-              }
-            }
-          ],
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 4 },
+          "conditions": [{ "id": "3f100001-0000-4000-8000-000000000011", "leftValue": "={{ $json.run_ai }}", "operator": { "type": "boolean", "operation": "true", "singleValue": true } }],
           "combinator": "and"
         },
         "options": {}
       },
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.4,
-      "position": [
-        4624,
-        1392
-      ],
-      "id": "3f470fa3-806f-488e-809d-48b99429c70b",
+      "position": [6096, 2288],
+      "id": "3e100001-0000-4000-8000-000000000037",
       "name": "FilterRunAI"
     },
     {
-      "parameters": {
-        "options": {}
-      },
+      "parameters": { "options": {} },
       "type": "n8n-nodes-base.splitInBatches",
       "typeVersion": 3,
-      "position": [
-        4864,
-        1392
-      ],
-      "id": "dd13650d-941e-4bc5-9555-f633705984de",
+      "position": [6336, 2288],
+      "id": "3e100001-0000-4000-8000-000000000038",
       "name": "AILoop"
     },
     {
@@ -749,45 +506,15 @@
           "values": [
             {
               "conditions": {
-                "options": {
-                  "caseSensitive": true,
-                  "leftValue": "",
-                  "typeValidation": "strict",
-                  "version": 4
-                },
-                "conditions": [
-                  {
-                    "leftValue": "={{ $json.type }}",
-                    "rightValue": "agent",
-                    "operator": {
-                      "type": "string",
-                      "operation": "equals"
-                    },
-                    "id": "3b100001-0000-4000-8000-000000000011"
-                  }
-                ],
+                "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 4 },
+                "conditions": [{ "leftValue": "={{ $json.type }}", "rightValue": "agent", "operator": { "type": "string", "operation": "equals" }, "id": "3f100001-0000-4000-8000-000000000012" }],
                 "combinator": "and"
               }
             },
             {
               "conditions": {
-                "options": {
-                  "caseSensitive": true,
-                  "leftValue": "",
-                  "typeValidation": "strict",
-                  "version": 4
-                },
-                "conditions": [
-                  {
-                    "leftValue": "={{ $json.type }}",
-                    "rightValue": "http",
-                    "operator": {
-                      "type": "string",
-                      "operation": "equals"
-                    },
-                    "id": "3b100001-0000-4000-8000-000000000012"
-                  }
-                ],
+                "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 4 },
+                "conditions": [{ "leftValue": "={{ $json.type }}", "rightValue": "http", "operator": { "type": "string", "operation": "equals" }, "id": "3f100001-0000-4000-8000-000000000013" }],
                 "combinator": "and"
               }
             }
@@ -797,11 +524,8 @@
       },
       "type": "n8n-nodes-base.switch",
       "typeVersion": 3.5,
-      "position": [
-        5104,
-        1520
-      ],
-      "id": "da050264-36e6-4d9d-9fce-79d8646161ba",
+      "position": [6576, 2416],
+      "id": "3e100001-0000-4000-8000-000000000039",
       "name": "RouteAIContext"
     },
     {
@@ -809,17 +533,12 @@
         "url": "={{ $json.target.replace('/health', '/logs') + '&lines=30' }}",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
-        "options": {
-          "timeout": 8000
-        }
+        "options": { "timeout": 8000 }
       },
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
-      "position": [
-        5328,
-        1408
-      ],
-      "id": "c41038d6-7df5-400d-bb6c-063e4f47c61d",
+      "position": [6800, 2304],
+      "id": "3e100001-0000-4000-8000-000000000040",
       "name": "FetchAgentLogs",
       "onError": "continueRegularOutput"
     },
@@ -829,25 +548,59 @@
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [
-        5328,
-        1600
-      ],
-      "id": "9be4b925-2e2e-4258-af69-5c79204d11c0",
+      "position": [6800, 2496],
+      "id": "3e100001-0000-4000-8000-000000000041",
       "name": "BuildHTTPContext"
     },
     {
       "parameters": {
-        "jsCode": "// Redact secrets/PII before sending logs to Ollama and format a concise JSON prompt\nconst svc = $('AILoop').first().json;\nconst ctx = $input.first().json || {};\n\nconst redact = (text) => String(text || '')\n  .replace(/Bearer\\s+[A-Za-z0-9._-]+/gi, 'Bearer [REDACTED]')\n  .replace(/(password|passwd|secret|api_key|token)\\s*[=:]\\s*[^\\s,;\"']+/gi, '$1=[REDACTED]')\n  .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}/g, '[EMAIL_REDACTED]')\n  .slice(0, 1500);\n\nconst safeLogs = redact(ctx.logs || svc.error_body_excerpt || 'No logs available');\nconst sysInfo = ctx.system ? JSON.stringify(ctx.system) : 'N/A';\n\nconst prompt = [\n  'You are an SRE incident assistant. Analyze this service failure and reply ONLY with valid JSON containing two keys: \"probable_cause\" (string, max 2 sentences) and \"next_checks\" (array of 3 short strings).',\n  `Service: ${svc.program_name} (${svc.type})`,\n  `Target: ${svc.target}`,\n  `Error: ${svc.error_detail}`,\n  `Host Metrics: ${sysInfo}`,\n  `Sanitized Context/Logs:\\n${safeLogs}`\n].join('\\n\\n');\n\nreturn [{\n  json: {\n    service_id: svc.service_id,\n    ollama_body: {\n      model: 'llama3.2:3b',\n      prompt,\n      stream: false,\n      format: 'json',\n      options: { temperature: 0.2, num_predict: 260 }\n    }\n  }\n}];"
+        "jsCode": "// Redact secrets/PII, compute normalized finding-kind signature, and build Ollama prompt\nconst svc = $('AILoop').first().json;\nconst ctx = $input.first().json || {};\n\nconst redact = (text) => String(text || '')\n  .replace(/Bearer\\s+[A-Za-z0-9._-]+/gi, 'Bearer [REDACTED]')\n  .replace(/(password|passwd|secret|api_key|token)\\s*[=:]\\s*[^\\s,;\"']+/gi, '$1=[REDACTED]')\n  .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}/g, '[EMAIL_REDACTED]')\n  .slice(0, 1500);\n\nconst normalizedErr = String(svc.error_detail || 'unknown')\n  .replace(/\\b\\d{4}-\\d{2}-\\d{2}[T ]\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?Z?\\b/g, '<TS>')\n  .replace(/\\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\b/gi, '<UUID>')\n  .replace(/\\s+/g, ' ')\n  .trim()\n  .toLowerCase()\n  .slice(0, 120);\n\nconst errorSignature = `${svc.service_id}::${svc.type}::${svc.status_code ?? 'net'}::${normalizedErr}`;\nconst safeLogs = redact(ctx.logs || svc.error_body_excerpt || 'No logs available');\nconst sysInfo = ctx.system ? JSON.stringify(ctx.system) : 'N/A';\n\nconst prompt = [\n  'You are an SRE incident assistant. Analyze this service failure and reply ONLY with valid JSON containing two keys: \"probable_cause\" (string, max 2 sentences) and \"next_checks\" (array of 3 short strings).',\n  `Service: ${svc.program_name} (${svc.type})`,\n  `Target: ${svc.target}`,\n  `Error: ${svc.error_detail}`,\n  `Host Metrics: ${sysInfo}`,\n  `Sanitized Context/Logs:\\n${safeLogs}`\n].join('\\n\\n');\n\nreturn [{\n  json: {\n    service_id: svc.service_id,\n    program_name: svc.program_name,\n    error_signature: errorSignature,\n    model: 'llama3.2:3b',\n    ollama_body: {\n      model: 'llama3.2:3b',\n      prompt,\n      stream: false,\n      format: 'json',\n      options: { temperature: 0.2, num_predict: 260 }\n    }\n  }\n}];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [
-        5568,
-        1504
-      ],
-      "id": "b7934f3e-97a7-4bd8-ad68-3e734ab1d3ae",
-      "name": "RedactAndBuildPrompt"
+      "position": [7024, 2400],
+      "id": "3e100001-0000-4000-8000-000000000042",
+      "name": "BuildPromptAndSignature"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE anagtia.ai_cache\nSET hit_count = hit_count + 1, updated_at = NOW()\nWHERE error_signature = $1\n  AND updated_at > NOW() - INTERVAL '7 days'\nRETURNING error_signature, ai_analysis, hit_count;",
+        "options": {
+          "queryReplacement": "={{ [$json.error_signature] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [7248, 2400],
+      "id": "3e100001-0000-4000-8000-000000000043",
+      "name": "LookupAICache",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 4 },
+          "conditions": [{ "id": "3f100001-0000-4000-8000-000000000014", "leftValue": "={{ Boolean($json.ai_analysis) }}", "operator": { "type": "boolean", "operation": "true", "singleValue": true } }],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [7472, 2400],
+      "id": "3e100001-0000-4000-8000-000000000044",
+      "name": "IsAICacheHit"
+    },
+    {
+      "parameters": {
+        "jsCode": "const meta = $('BuildPromptAndSignature').first().json;\nconst cached = $input.first().json;\nconst slackAiText = `⚡ *Cached Root-Cause Analysis* (hit #${cached.hit_count}) — *${meta.program_name}*\\n${cached.ai_analysis}`;\n\nreturn [{\n  json: {\n    service_id: meta.service_id,\n    ai_analysis: `[CACHED hit #${cached.hit_count}]\\n${cached.ai_analysis}`,\n    slack_ai_text: slackAiText\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [7712, 2272],
+      "id": "3e100001-0000-4000-8000-000000000045",
+      "name": "FormatCachedReply"
     },
     {
       "parameters": {
@@ -855,742 +608,315 @@
         "url": "http://ollama:11434/api/generate",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify($json.ollama_body) }}",
-        "options": {
-          "timeout": 30000
-        }
+        "jsonBody": "={{ JSON.stringify($('BuildPromptAndSignature').first().json.ollama_body) }}",
+        "options": { "timeout": 30000 }
       },
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
-      "position": [
-        5792,
-        1504
-      ],
-      "id": "7a87b16b-b8ca-4501-a445-4c47f1e84ceb",
+      "position": [7712, 2512],
+      "id": "3e100001-0000-4000-8000-000000000046",
       "name": "AskOllamaRCA",
       "onError": "continueRegularOutput"
     },
     {
       "parameters": {
-        "operation": "executeQuery",
-        "query": "SELECT slack_thread_ts, slack_channel FROM anagtia.services WHERE service_id = $1;",
-        "options": {
-          "queryReplacement": "={{ [$('AILoop').first().json.service_id] }}"
-        }
-      },
-      "type": "n8n-nodes-base.postgres",
-      "typeVersion": 2.5,
-      "position": [
-        6016,
-        1504
-      ],
-      "id": "6a84c194-c783-4b50-bb22-14326937b7ea",
-      "name": "GetServiceThread"
-    },
-    {
-      "parameters": {
-        "jsCode": "const svc = $('AILoop').first().json;\nconst ollama = $('AskOllamaRCA').first().json || {};\nconst dbRow = $input.first().json || {};\n\nlet probableCause = 'AI analysis unavailable (Ollama unreachable or timed out).';\nlet nextChecks = ['Check service process status', 'Inspect recent application logs', 'Verify upstream network/DB connectivity'];\n\ntry {\n  if (ollama.response) {\n    const parsed = typeof ollama.response === 'string' ? JSON.parse(ollama.response) : ollama.response;\n    if (parsed.probable_cause) probableCause = String(parsed.probable_cause);\n    if (Array.isArray(parsed.next_checks) && parsed.next_checks.length > 0) {\n      nextChecks = parsed.next_checks.slice(0, 3).map(String);\n    }\n  }\n} catch (e) {\n  if (ollama.response) probableCause = String(ollama.response).slice(0, 300);\n}\n\nconst checksBullet = nextChecks.map((c, idx) => `${idx + 1}. ${c}`).join('\\n');\nconst aiSummary = `Probable Cause: ${probableCause}\\nSuggested Checks:\\n${checksBullet}`;\nconst slackAiText = `🤖 *Ollama Root-Cause Analysis* — *${svc.program_name}*\\n• *Probable cause:* ${probableCause}\\n• *Next checks:*\\n${checksBullet}`;\n\nreturn [{\n  json: {\n    service_id: svc.service_id,\n    slack_channel: dbRow.slack_channel || svc.slack_channel,\n    slack_thread_ts: dbRow.slack_thread_ts || '',\n    ai_analysis: aiSummary,\n    slack_ai_text: slackAiText\n  }\n}];"
+        "jsCode": "const meta = $('BuildPromptAndSignature').first().json;\nconst ollama = $input.first().json || {};\n\nlet probableCause = 'AI analysis unavailable (Ollama unreachable or timed out).';\nlet nextChecks = ['Check service process status', 'Inspect recent application logs', 'Verify upstream network/DB connectivity'];\nlet aiSucceeded = false;\n\ntry {\n  if (ollama.response) {\n    const parsed = typeof ollama.response === 'string' ? JSON.parse(ollama.response) : ollama.response;\n    if (parsed.probable_cause) {\n      probableCause = String(parsed.probable_cause);\n      aiSucceeded = true;\n    }\n    if (Array.isArray(parsed.next_checks) && parsed.next_checks.length > 0) {\n      nextChecks = parsed.next_checks.slice(0, 3).map(String);\n      aiSucceeded = true;\n    }\n  }\n} catch (e) {\n  if (ollama.response) {\n    probableCause = String(ollama.response).slice(0, 300);\n    aiSucceeded = true;\n  }\n}\n\nconst checksBullet = nextChecks.map((c, idx) => `${idx + 1}. ${c}`).join('\\n');\nconst aiSummary = `Probable Cause: ${probableCause}\\nSuggested Checks:\\n${checksBullet}`;\nconst slackAiText = `🤖 *Ollama Root-Cause Analysis* — *${meta.program_name}*\\n• *Probable cause:* ${probableCause}\\n• *Next checks:*\\n${checksBullet}`;\n\nreturn [{\n  json: {\n    service_id: meta.service_id,\n    error_signature: meta.error_signature,\n    model: meta.model,\n    ai_analysis: aiSummary,\n    slack_ai_text: slackAiText,\n    ai_succeeded: aiSucceeded\n  }\n}];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [
-        6240,
-        1504
-      ],
-      "id": "79fe29e6-b320-49b8-8d1c-9b07d82f66eb",
-      "name": "FormatAIThreadReply"
+      "position": [7936, 2512],
+      "id": "3e100001-0000-4000-8000-000000000047",
+      "name": "ParseAndPrepareCache"
     },
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "UPDATE anagtia.incident_log\nSET ai_analysis = $1\nWHERE id = (\n  SELECT id FROM anagtia.incident_log\n  WHERE service_id = $2 AND event_type = 'incident_opened'\n  ORDER BY logged_at DESC LIMIT 1\n);",
+        "query": "INSERT INTO anagtia.ai_cache (error_signature, service_id, model, ai_analysis)\nSELECT $1, $2, $3, $4\nWHERE $5 = TRUE\nON CONFLICT (error_signature) DO UPDATE SET\n  ai_analysis = EXCLUDED.ai_analysis,\n  model = EXCLUDED.model,\n  hit_count = 1,\n  updated_at = NOW();",
         "options": {
-          "queryReplacement": "={{ [$json.ai_analysis, $json.service_id] }}"
+          "queryReplacement": "={{ [$json.error_signature, $json.service_id, $json.model, $json.ai_analysis, $json.ai_succeeded] }}"
         }
       },
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
-      "position": [
-        6464,
-        1504
-      ],
-      "id": "d26f52de-c4ff-4023-adf5-1cdad9b665bd",
+      "position": [8160, 2512],
+      "id": "3e100001-0000-4000-8000-000000000048",
+      "name": "SaveAICache",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const p = $('ParseAndPrepareCache').first().json;\nreturn [{ json: { service_id: p.service_id, ai_analysis: p.ai_analysis, slack_ai_text: p.slack_ai_text } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [8384, 2512],
+      "id": "3e100001-0000-4000-8000-000000000049",
+      "name": "EmitFreshAIReply"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH upd AS (\n  UPDATE anagtia.incident_log\n  SET ai_analysis = $1\n  WHERE id = (\n    SELECT id FROM anagtia.incident_log\n    WHERE service_id = $2 AND event_type = 'incident_opened'\n    ORDER BY logged_at DESC LIMIT 1\n  )\n  RETURNING id\n)\nSELECT $2::text AS service_id, $3::text AS slack_ai_text, (SELECT count(*) FROM upd) AS updated_rows;",
+        "options": {
+          "queryReplacement": "={{ [$json.ai_analysis, $json.service_id, $json.slack_ai_text] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [8624, 2384],
+      "id": "3e100001-0000-4000-8000-000000000050",
       "name": "SaveAIAnalysisToLog"
     },
     {
       "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT service_id, slack_thread_ts, slack_channel, $2::text AS slack_ai_text\nFROM anagtia.services\nWHERE service_id = $1;",
+        "options": {
+          "queryReplacement": "={{ [$json.service_id, $json.slack_ai_text] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [8848, 2384],
+      "id": "3e100001-0000-4000-8000-000000000051",
+      "name": "GetServiceThread"
+    },
+    {
+      "parameters": {
         "select": "channel",
-        "channelId": {
-          "__rl": true,
-          "value": "={{ $('FormatAIThreadReply').first().json.slack_channel }}",
-          "mode": "name"
-        },
-        "text": "={{ $('FormatAIThreadReply').first().json.slack_ai_text }}",
-        "otherOptions": {}
+        "channelId": { "__rl": true, "value": "={{ $json.slack_channel }}", "mode": "name" },
+        "text": "={{ $json.slack_ai_text }}",
+        "otherOptions": { "thread_ts": "={{ $json.slack_thread_ts || undefined }}" }
       },
       "type": "n8n-nodes-base.slack",
       "typeVersion": 2.2,
-      "position": [
-        6688,
-        1504
-      ],
-      "id": "25b729bf-41e0-425d-9b52-1431fe30ff36",
+      "position": [9072, 2384],
+      "id": "3e100001-0000-4000-8000-000000000052",
       "name": "PostAIAnalysisToSlack",
-      "webhookId": "f9b3ec64-6d4a-47b1-89aa-003018c6101a",
+      "webhookId": "3g100001-0000-4000-8000-000000000004",
       "onError": "continueRegularOutput"
     },
     {
       "parameters": {
-        "content": "# 🐍 Anagtia V3 — PostgreSQL & Local AI Incident Monitor\n\nProduction-grade **HTTP + Multi-Host Agent** monitor backed by **PostgreSQL**, recovery hysteresis, unified **Slack threading**, and async **Ollama** root-cause analysis.\n\n## How it works\n1. **Inventory & State:** Reads active services from `anagtia.services` every 5 min.\n2. **Dual-Protocol Checks:** Tests HTTP endpoints (`expected_text` + latency ms) and Python host agents (`/health` via Bearer token).\n3. **Collective 60s Retry:** Only `down` targets wait together for 60s before re-verification (`first_failed_at` preserves exact downtime).\n4. **State Engine & Hysteresis:** Requires `recovery_threshold` healthy checks before closing an outage, logs SLA transitions to `incident_log`, and saves time-series to `check_metrics`.\n5. **Escalation & Async AI:** Dispatches Slack & Email alerts immediately, while a parallel branch redacts logs, queries **Ollama (`llama3.2:3b`)**, and replies inside the incident's Slack thread.\n\n## Credentials Required\n- **PostgreSQL:** `LoadServicesFromPG`, `SaveCheckMetric`, `UpdateServiceState`, `AppendIncidentLog`, `SaveSlackThreadTs`, `GetServiceThread`, `SaveAIAnalysisToLog`\n- **Header Auth (`Authorization: Bearer <TOKEN>`):** `CheckAgent`, `CheckAgentRetry`, `FetchAgentLogs`\n- **Slack & SMTP:** `SendSlackNotification`, `PostAIAnalysisToSlack`, `SendEmailDigest`",
-        "height": 768,
-        "width": 480,
+        "content": "# 🐍 Anagtia V3.1 — Atomic PostgreSQL & Cached Local AI\n\nUpgrades V3.0 with **lease-based concurrency locking**, **atomic SQL `UPDATE ... RETURNING` state transitions**, and **finding-kind AI diagnosis caching**.\n\n## What's New in V3.1\n1. **Execution Lease Lock:** `AcquireExecutionLock` prevents overlapping runs via a 4-minute TTL lease in `anagtia.execution_locks`.\n2. **Atomic State & Hysteresis:** `AtomicUpdateServiceState` updates streaks and recovery hysteresis directly inside PostgreSQL (`SELECT ... FOR UPDATE` + `RETURNING`), eliminating read-modify-write races.\n3. **AI Signature Cache:** `LookupAICache` reuses recent Ollama diagnoses (`anagtia.ai_cache`) for identical normalized error signatures (`hit_count + 1`), calling Ollama only on new failure kinds.\n\n## Credentials Required\n- **PostgreSQL:** All Postgres nodes (`host: postgres`, `db: n8n`, `user: n8n`)\n- **Header Auth (`Authorization: Bearer <TOKEN>`):** `CheckAgent`, `CheckAgentRetry`, `FetchAgentLogs`\n- **Slack & SMTP:** `SendSlackNotification`, `PostAIAnalysisToSlack`, `SendEmailDigest`",
+        "height": 784,
+        "width": 496,
         "color": 7
       },
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [
-        0,
-        304
-      ],
-      "id": "d2fd8a7c-fce0-4d36-a2db-24bcd76fc985",
+      "position": [784, 1136],
+      "id": "3h100001-0000-4000-8000-000000000001",
       "name": "OverviewStickyNote"
     },
     {
       "parameters": {
-        "content": "## 1. Schedule & PostgreSQL Inventory\nRuns every 5 min (`0 */5 * * * *`), loads enabled services from `anagtia.services`, and applies safe defaults.",
-        "height": 336,
-        "width": 672,
+        "content": "## 1. Lease Lock & PostgreSQL Inventory\nAcquires `main_monitor_loop` lease (4m TTL) before loading active targets from `anagtia.services`. Concurrent ticks exit cleanly via `LockBusySkipped`.",
+        "height": 544,
+        "width": 1136,
         "color": 5
       },
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [
-        512,
-        400
-      ],
-      "id": "d7ccfae8-8df0-4731-a204-6b160aeb4362",
+      "position": [1312, 1264],
+      "id": "3h100001-0000-4000-8000-000000000002",
       "name": "Step1StickyNote"
     },
     {
       "parameters": {
-        "content": "## 2. Dual-Protocol Check & Latency\nRoutes `http` and `agent` targets, captures `error.code`, body text, latency ms, and pre-wait `first_failed_at`.",
+        "content": "## 2. Dual-Protocol Check & Latency\nRoutes `http` and `agent` targets, captures `error.code`, `expected_text`, latency ms, and pre-wait `first_failed_at`.",
         "height": 608,
         "width": 1152,
         "color": 6
       },
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [
-        1216,
-        400
-      ],
-      "id": "57785ebb-3c70-46fc-b2da-54325b93f037",
+      "position": [2464, 1264],
+      "id": "3h100001-0000-4000-8000-000000000003",
       "name": "Step2StickyNote"
     },
     {
       "parameters": {
-        "content": "## 3. Collective 60s Anti-Flap Retry\nHealthy & `degraded` targets skip via `SkipRetry`. Only `down` targets share a single 60s wait before re-testing.",
+        "content": "## 3. Collective 60s Anti-Flap Retry\nHealthy & `degraded` targets skip via `SkipRetry`. Only `down` targets share one 60s pause before re-testing.",
         "height": 768,
         "width": 1632,
         "color": 2
       },
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [
-        2400,
-        256
-      ],
-      "id": "20eaf5f1-4d21-4c88-9e53-2e7ef7c2360b",
+      "position": [3648, 1120],
+      "id": "3h100001-0000-4000-8000-000000000004",
       "name": "Step3StickyNote"
     },
     {
       "parameters": {
-        "content": "## 4. Incident State Engine & Postgres Sync\nApplies cooldown deduplication and recovery hysteresis (`recovery_threshold`), then writes metrics, live state, and SLA incident logs.",
-        "height": 704,
-        "width": 1008,
+        "content": "## 4. Atomic State Engine, Lock Release & DB Sync\n`AtomicUpdateServiceState` updates streaks & hysteresis atomically in Postgres (`RETURNING`), then releases the execution lease and writes metrics/logs.",
+        "height": 736,
+        "width": 1248,
         "color": 4
       },
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [
-        4064,
-        0
-      ],
-      "id": "041076ed-c66a-4c3a-bba6-c4edac840109",
+      "position": [5312, 832],
+      "id": "3h100001-0000-4000-8000-000000000005",
       "name": "Step4StickyNote"
     },
     {
       "parameters": {
-        "content": "## 5. Multi-Channel Escalation (Slack Threads + Email)\nPosts immediate alerts to Slack, saves `thread_ts` for reminders & recovery, and emails a team HTML digest for `critical` events.",
+        "content": "## 5. Multi-Channel Escalation (Slack Threads + Email)\nPosts immediate alerts to Slack, saves `thread_ts` for reminders & recovery, and emails a team digest for `critical` events.",
         "height": 480,
-        "width": 1200
+        "width": 1200,
+        "color": 1
       },
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [
-        4576,
-        736
-      ],
-      "id": "72b2cab9-febc-45d0-8d3a-130265842c3a",
+      "position": [6048, 1600],
+      "id": "3h100001-0000-4000-8000-000000000006",
       "name": "Step5StickyNote"
     },
     {
       "parameters": {
-        "content": "## 6. Async Ollama Root-Cause Analysis (Non-Blocking)\nOn `incident_opened`, fetches agent logs or HTTP error context, redacts secrets/PII, queries local Ollama (`llama3.2:3b`), logs the analysis, and replies in the Slack thread.",
-        "height": 496,
-        "width": 2304,
+        "content": "## 6. Cached Async Ollama RCA (Non-Blocking)\nComputes normalized `error_signature`, checks `anagtia.ai_cache` (7-day TTL), calls Ollama only on cache misses (30s timeout), saves to `incident_log`, and replies in `thread_ts`.",
+        "height": 576,
+        "width": 3248,
         "color": 3
       },
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [
-        4576,
-        1248
-      ],
-      "id": "875b9f23-4c39-42c9-b8d5-b41af549077b",
+      "position": [6048, 2112],
+      "id": "3h100001-0000-4000-8000-000000000007",
       "name": "Step6StickyNote"
     }
   ],
   "pinData": {},
   "connections": {
-    "Every5MinCheck": {
+    "Every5MinCheck": { "main": [[{ "node": "AcquireExecutionLock", "type": "main", "index": 0 }]] },
+    "AcquireExecutionLock": { "main": [[{ "node": "CheckLockAcquired", "type": "main", "index": 0 }]] },
+    "CheckLockAcquired": {
       "main": [
-        [
-          {
-            "node": "LoadServicesFromPG",
-            "type": "main",
-            "index": 0
-          }
-        ]
+        [{ "node": "LoadServicesFromPG", "type": "main", "index": 0 }],
+        [{ "node": "LockBusySkipped", "type": "main", "index": 0 }]
       ]
     },
-    "LoadServicesFromPG": {
-      "main": [
-        [
-          {
-            "node": "NormalizeServices",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "NormalizeServices": {
-      "main": [
-        [
-          {
-            "node": "ServiceLoop",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
+    "LoadServicesFromPG": { "main": [[{ "node": "NormalizeServices", "type": "main", "index": 0 }]] },
+    "NormalizeServices": { "main": [[{ "node": "ServiceLoop", "type": "main", "index": 0 }]] },
     "ServiceLoop": {
       "main": [
-        [
-          {
-            "node": "FilterNeedsRetry",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "PrepCheckTimer",
-            "type": "main",
-            "index": 0
-          }
-        ]
+        [{ "node": "FilterNeedsRetry", "type": "main", "index": 0 }],
+        [{ "node": "PrepCheckTimer", "type": "main", "index": 0 }]
       ]
     },
-    "PrepCheckTimer": {
-      "main": [
-        [
-          {
-            "node": "RouteCheckType",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
+    "PrepCheckTimer": { "main": [[{ "node": "RouteCheckType", "type": "main", "index": 0 }]] },
     "RouteCheckType": {
       "main": [
-        [
-          {
-            "node": "CheckHTTP",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "CheckAgent",
-            "type": "main",
-            "index": 0
-          }
-        ]
+        [{ "node": "CheckHTTP", "type": "main", "index": 0 }],
+        [{ "node": "CheckAgent", "type": "main", "index": 0 }]
       ]
     },
     "CheckHTTP": {
       "main": [
-        [
-          {
-            "node": "RecordCheckResult",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "RecordCheckResult",
-            "type": "main",
-            "index": 0
-          }
-        ]
+        [{ "node": "RecordCheckResult", "type": "main", "index": 0 }],
+        [{ "node": "RecordCheckResult", "type": "main", "index": 0 }]
       ]
     },
     "CheckAgent": {
       "main": [
-        [
-          {
-            "node": "RecordCheckResult",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "RecordCheckResult",
-            "type": "main",
-            "index": 0
-          }
-        ]
+        [{ "node": "RecordCheckResult", "type": "main", "index": 0 }],
+        [{ "node": "RecordCheckResult", "type": "main", "index": 0 }]
       ]
     },
-    "RecordCheckResult": {
-      "main": [
-        [
-          {
-            "node": "ServiceLoop",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
+    "RecordCheckResult": { "main": [[{ "node": "ServiceLoop", "type": "main", "index": 0 }]] },
     "FilterNeedsRetry": {
       "main": [
-        [
-          {
-            "node": "Wait60Sec",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "SkipRetry",
-            "type": "main",
-            "index": 0
-          }
-        ]
+        [{ "node": "Wait60Sec", "type": "main", "index": 0 }],
+        [{ "node": "SkipRetry", "type": "main", "index": 0 }]
       ]
     },
-    "Wait60Sec": {
-      "main": [
-        [
-          {
-            "node": "RetryLoop",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
+    "Wait60Sec": { "main": [[{ "node": "RetryLoop", "type": "main", "index": 0 }]] },
     "RetryLoop": {
       "main": [
-        [
-          {
-            "node": "MergeAllResults",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "PrepRetryTimer",
-            "type": "main",
-            "index": 0
-          }
-        ]
+        [{ "node": "MergeAllResults", "type": "main", "index": 0 }],
+        [{ "node": "PrepRetryTimer", "type": "main", "index": 0 }]
       ]
     },
-    "PrepRetryTimer": {
-      "main": [
-        [
-          {
-            "node": "RouteRetryType",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
+    "PrepRetryTimer": { "main": [[{ "node": "RouteRetryType", "type": "main", "index": 0 }]] },
     "RouteRetryType": {
       "main": [
-        [
-          {
-            "node": "CheckHTTPRetry",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "CheckAgentRetry",
-            "type": "main",
-            "index": 0
-          }
-        ]
+        [{ "node": "CheckHTTPRetry", "type": "main", "index": 0 }],
+        [{ "node": "CheckAgentRetry", "type": "main", "index": 0 }]
       ]
     },
     "CheckHTTPRetry": {
       "main": [
-        [
-          {
-            "node": "RecordRetryResult",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "RecordRetryResult",
-            "type": "main",
-            "index": 0
-          }
-        ]
+        [{ "node": "RecordRetryResult", "type": "main", "index": 0 }],
+        [{ "node": "RecordRetryResult", "type": "main", "index": 0 }]
       ]
     },
     "CheckAgentRetry": {
       "main": [
-        [
-          {
-            "node": "RecordRetryResult",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "RecordRetryResult",
-            "type": "main",
-            "index": 0
-          }
-        ]
+        [{ "node": "RecordRetryResult", "type": "main", "index": 0 }],
+        [{ "node": "RecordRetryResult", "type": "main", "index": 0 }]
       ]
     },
-    "RecordRetryResult": {
-      "main": [
-        [
-          {
-            "node": "RetryLoop",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
+    "RecordRetryResult": { "main": [[{ "node": "RetryLoop", "type": "main", "index": 0 }]] },
+    "SkipRetry": { "main": [[{ "node": "MergeAllResults", "type": "main", "index": 1 }]] },
+    "MergeAllResults": { "main": [[{ "node": "AtomicUpdateServiceState", "type": "main", "index": 0 }]] },
+    "AtomicUpdateServiceState": { "main": [[{ "node": "DeriveActionFlags", "type": "main", "index": 0 }]] },
+    "DeriveActionFlags": {
+      "main": [[
+        { "node": "ReleaseExecutionLock", "type": "main", "index": 0 },
+        { "node": "SaveCheckMetric", "type": "main", "index": 0 },
+        { "node": "FilterLogEvents", "type": "main", "index": 0 },
+        { "node": "FilterNotify", "type": "main", "index": 0 },
+        { "node": "FilterRunAI", "type": "main", "index": 0 }
+      ]]
     },
-    "SkipRetry": {
-      "main": [
-        [
-          {
-            "node": "MergeAllResults",
-            "type": "main",
-            "index": 1
-          }
-        ]
-      ]
-    },
-    "MergeAllResults": {
-      "main": [
-        [
-          {
-            "node": "EvaluateIncidentState",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "EvaluateIncidentState": {
-      "main": [
-        [
-          {
-            "node": "SaveCheckMetric",
-            "type": "main",
-            "index": 0
-          },
-          {
-            "node": "UpdateServiceState",
-            "type": "main",
-            "index": 0
-          },
-          {
-            "node": "FilterLogEvents",
-            "type": "main",
-            "index": 0
-          },
-          {
-            "node": "FilterNotify",
-            "type": "main",
-            "index": 0
-          },
-          {
-            "node": "FilterRunAI",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "FilterLogEvents": {
-      "main": [
-        [
-          {
-            "node": "AppendIncidentLog",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
+    "FilterLogEvents": { "main": [[{ "node": "AppendIncidentLog", "type": "main", "index": 0 }]] },
     "FilterNotify": {
-      "main": [
-        [
-          {
-            "node": "BuildSlackAlert",
-            "type": "main",
-            "index": 0
-          },
-          {
-            "node": "FilterCriticalEmail",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
+      "main": [[
+        { "node": "BuildSlackAlert", "type": "main", "index": 0 },
+        { "node": "FilterCriticalEmail", "type": "main", "index": 0 }
+      ]]
     },
-    "BuildSlackAlert": {
-      "main": [
-        [
-          {
-            "node": "SendSlackNotification",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "SendSlackNotification": {
-      "main": [
-        [
-          {
-            "node": "ShouldSaveThreadTs",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "ShouldSaveThreadTs": {
-      "main": [
-        [
-          {
-            "node": "SaveSlackThreadTs",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "FilterCriticalEmail": {
-      "main": [
-        [
-          {
-            "node": "BuildEmailDigest",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "BuildEmailDigest": {
-      "main": [
-        [
-          {
-            "node": "SendEmailDigest",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "FilterRunAI": {
-      "main": [
-        [
-          {
-            "node": "AILoop",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
+    "BuildSlackAlert": { "main": [[{ "node": "SendSlackNotification", "type": "main", "index": 0 }]] },
+    "SendSlackNotification": { "main": [[{ "node": "ShouldSaveThreadTs", "type": "main", "index": 0 }]] },
+    "ShouldSaveThreadTs": { "main": [[{ "node": "SaveSlackThreadTs", "type": "main", "index": 0 }]] },
+    "FilterCriticalEmail": { "main": [[{ "node": "BuildEmailDigest", "type": "main", "index": 0 }]] },
+    "BuildEmailDigest": { "main": [[{ "node": "SendEmailDigest", "type": "main", "index": 0 }]] },
+    "FilterRunAI": { "main": [[{ "node": "AILoop", "type": "main", "index": 0 }]] },
     "AILoop": {
       "main": [
         [],
-        [
-          {
-            "node": "RouteAIContext",
-            "type": "main",
-            "index": 0
-          }
-        ]
+        [{ "node": "RouteAIContext", "type": "main", "index": 0 }]
       ]
     },
     "RouteAIContext": {
       "main": [
-        [
-          {
-            "node": "FetchAgentLogs",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "BuildHTTPContext",
-            "type": "main",
-            "index": 0
-          }
-        ]
+        [{ "node": "FetchAgentLogs", "type": "main", "index": 0 }],
+        [{ "node": "BuildHTTPContext", "type": "main", "index": 0 }]
       ]
     },
-    "FetchAgentLogs": {
+    "FetchAgentLogs": { "main": [[{ "node": "BuildPromptAndSignature", "type": "main", "index": 0 }]] },
+    "BuildHTTPContext": { "main": [[{ "node": "BuildPromptAndSignature", "type": "main", "index": 0 }]] },
+    "BuildPromptAndSignature": { "main": [[{ "node": "LookupAICache", "type": "main", "index": 0 }]] },
+    "LookupAICache": { "main": [[{ "node": "IsAICacheHit", "type": "main", "index": 0 }]] },
+    "IsAICacheHit": {
       "main": [
-        [
-          {
-            "node": "RedactAndBuildPrompt",
-            "type": "main",
-            "index": 0
-          }
-        ]
+        [{ "node": "FormatCachedReply", "type": "main", "index": 0 }],
+        [{ "node": "AskOllamaRCA", "type": "main", "index": 0 }]
       ]
     },
-    "BuildHTTPContext": {
-      "main": [
-        [
-          {
-            "node": "RedactAndBuildPrompt",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "RedactAndBuildPrompt": {
-      "main": [
-        [
-          {
-            "node": "AskOllamaRCA",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "AskOllamaRCA": {
-      "main": [
-        [
-          {
-            "node": "GetServiceThread",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "GetServiceThread": {
-      "main": [
-        [
-          {
-            "node": "FormatAIThreadReply",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "FormatAIThreadReply": {
-      "main": [
-        [
-          {
-            "node": "SaveAIAnalysisToLog",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "SaveAIAnalysisToLog": {
-      "main": [
-        [
-          {
-            "node": "PostAIAnalysisToSlack",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "PostAIAnalysisToSlack": {
-      "main": [
-        [
-          {
-            "node": "AILoop",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    }
+    "FormatCachedReply": { "main": [[{ "node": "SaveAIAnalysisToLog", "type": "main", "index": 0 }]] },
+    "AskOllamaRCA": { "main": [[{ "node": "ParseAndPrepareCache", "type": "main", "index": 0 }]] },
+    "ParseAndPrepareCache": { "main": [[{ "node": "SaveAICache", "type": "main", "index": 0 }]] },
+    "SaveAICache": { "main": [[{ "node": "EmitFreshAIReply", "type": "main", "index": 0 }]] },
+    "EmitFreshAIReply": { "main": [[{ "node": "SaveAIAnalysisToLog", "type": "main", "index": 0 }]] },
+    "SaveAIAnalysisToLog": { "main": [[{ "node": "GetServiceThread", "type": "main", "index": 0 }]] },
+    "GetServiceThread": { "main": [[{ "node": "PostAIAnalysisToSlack", "type": "main", "index": 0 }]] },
+    "PostAIAnalysisToSlack": { "main": [[{ "node": "AILoop", "type": "main", "index": 0 }]] }
   },
   "active": false,
-  "settings": {
-    "executionOrder": "v1",
-    "binaryMode": "separate"
-  },
-  "versionId": "3a330296-3da1-4452-84d4-6c08526506bc",
-  "meta": {
-    "instanceId": "ad7d168f878bc83ff6ec9521447e1668f27fef412cb6a0fda778ef722dbb29d6"
-  },
+  "settings": { "executionOrder": "v1", "binaryMode": "separate" },
   "nodeGroups": [],
-  "id": "X8Grp09lgVZ1DjHi",
-  "tags": [
-    {
-      "name": "anagtia",
-      "id": "TepbLGltcR3ZX24q",
-      "updatedAt": "2026-12-18T10:09:29.628Z",
-      "createdAt": "2026-12-18T10:09:29.628Z"
-    },
-    {
-      "name": "v3.0.0",
-      "id": "T88bUTZuOA4iXWbn",
-      "updatedAt": "2026-12-18T10:09:29.633Z",
-      "createdAt": "2026-12-18T10:09:29.633Z"
-    }
-  ]
+  "tags": [{ "name": "anagtia" }, { "name": "v3.1.0" }]
 }

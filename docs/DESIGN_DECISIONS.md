@@ -1,6 +1,6 @@
 # 🐍 Anagtia - Architecture & Design Decisions
 
-This document explains the architectural choices, trade-offs, and evolution of **Anagtia** across three iterations: stateless PoC (**V1**), Google Sheets stateful monitor (**V2**), and PostgreSQL + local AI incident platform (**V3**).
+This document explains the architectural choices, trade-offs, and evolution of **Anagtia** across its iterations: stateless PoC (**V1.1**), Google Sheets stateful monitor (**V2.0**), and PostgreSQL + local AI incident platform (**V3.0 → V3.1**).
 
 ## 1. Core Architectural Philosophy
 * **Orchestration over Silos:** Embedding monitoring inside n8n allows health checks to connect directly to ticketing, chatops, and automated remediation without maintaining standalone custom scripts.
@@ -17,7 +17,7 @@ Moving from V1 to V2 introduced state persistence and multi-channel escalation:
 V3 addresses the production scaling and architectural bottlenecks identified in V2 (including community code-review feedback on read-modify-write races, recovery flapping, and Slack thread noise):
 
 ### A. PostgreSQL Dedicated Schema (`anagtia.*`)
-* **Eliminating Sheets API Limits & Read-Modify-Write Races:** Moving state to `anagtia.services` (with parameterized queries `$1, $2...`) removes Google Sheets rate limits and read-after-write lag, enabling 5-minute or 1-minute intervals.
+* **Eliminating Sheets API Limits:** Moving state to `anagtia.services` (with parameterized queries `$1, $2...`) removes Google Sheets rate limits and read-after-write lag, enabling 5-minute or 1-minute intervals.
 * **Time-Series Metrics (`anagtia.check_metrics`):** Persisting every check's status, HTTP code, and latency enables downstream SLA/MTTR dashboards (Grafana/Metabase) without bloating the operational `services` table.
 
 ### B. Multi-Host Python HTTP Agent (`v3-stack/agent/agent.py`)
@@ -37,9 +37,15 @@ V3 addresses the production scaling and architectural bottlenecks identified in 
 ### E. Non-Blocking Local AI Diagnostics (`Ollama` + Secret Redaction)
 1. **Never Block Critical Alerts:** Slack and Email notifications dispatch immediately upon `incident_opened`. AI enrichment runs in a parallel branch (`FilterRunAI` → `AILoop`).
 2. **Real Diagnostic Context:** Rather than prompting an LLM with just `"HTTP 500"`, `RouteAIContext` fetches the failing service's recent `/logs` from the Python agent (or captures the HTTP error body excerpt) plus host disk/CPU metrics.
-3. **Pre-Prompt Redaction (`RedactAndBuildPrompt`):** Strips Bearer tokens, `password`/`secret`/`api_key` assignments, and email addresses before sending context to `http://ollama:11434/api/generate` (`llama3.2:3b`, `format: "json"`, `timeout: 30s`).
-4. **Graceful Degradation:** If Ollama is offline or times out, `FormatAIThreadReply` falls back cleanly and saves/logs the fallback without failing the monitoring run.
+3. **Pre-Prompt Redaction (`BuildPromptAndSignature`):** Strips Bearer tokens, `password`/`secret`/`api_key` assignments, and email addresses before sending context to `http://ollama:11434/api/generate` (`llama3.2:3b`, `format: "json"`, `timeout: 30s`).
+4. **Graceful Degradation:** If Ollama is offline or times out, `ParseAndPrepareCache` falls back cleanly without poisoning the cache or failing the monitoring run.
+
+### F. V3.1 Concurrency Hardening & AI Diagnosis Caching
+Based on community peer review after V3.0, V3.1 closes two remaining production edge cases:
+1. **Database Lease Lock (`anagtia.execution_locks`) instead of Session Advisory Locks:** Because n8n nodes may draw different TCP connections from the PostgreSQL pool, session-scoped `pg_try_advisory_lock` calls risk leaking locks across nodes. A row-level lease with a 4-minute TTL (`UPDATE ... WHERE locked_until < NOW() RETURNING`) safely guards against overlapping ticks and self-recovers if a run terminates mid-flight.
+2. **Atomic State Transitions (`UPDATE ... FOR UPDATE ... RETURNING`):** Computing failure/recovery streaks directly inside PostgreSQL (`AtomicUpdateServiceState`) eliminates the read-modify-write race window between reading state and updating counters in JavaScript.
+3. **Finding-Kind AI Cache (`anagtia.ai_cache`):** Normalizing errors into signatures (`service_id::type::status_code::normalized_error`) lets V3.1 reuse valid Ollama diagnoses for repeat failure kinds over a 7-day TTL (`hit_count + 1`), reducing redundant local LLM inference while never caching fallback or timeout errors.
 
 ## 4. Known Architectural Boundaries
-* **Sub-Minute Concurrency Locking:** For fleets requiring <1-minute schedules where a slow retry cycle could overlap with the next tick, wrap runs with a PostgreSQL advisory lock (`pg_try_advisory_lock`).
 * **Agent Transport Security:** When deploying `agent.py` across remote servers, always place it behind a private mesh VPN (WireGuard/Tailscale) or a TLS reverse proxy (Caddy/Nginx) rather than exposing plain HTTP externally.
+* **Single-Node Monitor Risk:** As with any self-hosted monitor, pair Anagtia with an external heartbeat check (*Dead Man's Switch*) so teams are alerted if the VM hosting n8n itself goes offline.
