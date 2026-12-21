@@ -5,7 +5,7 @@
 * **V2.0:** Stateful incident & SLA monitor backed by **Google Sheets**, **Slack**, and **Email**.
 * **V3.0:** Production-grade monitor backed by **PostgreSQL**, a lightweight **multi-host Python agent**, recovery hysteresis, unified Slack threading, and non-blocking local **Ollama AI** root-cause analysis.
 
-> **Official n8n Community Templates:** [Import Anagtia V2 (Google Sheets)](https://creators.n8n.io/workflows/23494) · [Import Anagtia V3 (PostgreSQL + Local AI)](https://creators.n8n.io/workflows/25534)
+> **Official n8n Community Templates:** [Import Anagtia V2 (Google Sheets)](https://n8n.io/workflows/23494-monitor-http-and-ssh-services-with-retry-logic-and-email-digests/) · [Import Anagtia V3 (PostgreSQL + Local AI)](https://n8n.io/workflows/25534-monitor-incidents-and-send-alerts-with-postgresql-slack-and-ollama/)
 
 > **Why "Anagtia"?**
 > Named after the ancient Samnite goddess of healing and protection (whose sacred animal was the snake), *Anagtia* acts as the silent guardian of your IT infrastructure—monitoring services, filtering noise, and notifying the right teams before minor issues turn into prolonged outages.
@@ -17,7 +17,7 @@
 | Feature | **V1.1 (PoC)** | **V2.0 (Sheets Edition)** | **V3.0 (PostgreSQL + Local AI)** |
 | :--- | :--- | :--- | :--- |
 | **Workflow File** | [`anagtia_v1.1_workflow.json`](workflows/anagtia_v1.1_workflow.json) | [`anagtia_v2_workflow.json`](workflows/anagtia_v2_workflow.json) | [`anagtia_v3_workflow.json`](workflows/anagtia_v3_workflow.json) |
-| **n8n Template** | *GitHub only (PoC)* | [Import V2 on n8n](https://creators.n8n.io/workflows/23494) | [Import V3 on n8n](https://creators.n8n.io/workflows/25534) |
+| **n8n Template** | *GitHub only (PoC)* | [Import V2 on n8n](https://n8n.io/workflows/23494-monitor-http-and-ssh-services-with-retry-logic-and-email-digests/) | [Import V3 on n8n](https://n8n.io/workflows/25534-monitor-incidents-and-send-alerts-with-postgresql-slack-and-ollama/) |
 | **Dependencies** | None (out-of-the-box) | Google Sheets + Slack + SMTP (+ SSH) | Docker (`Postgres` + `Ollama` + `Python Agent`) + Slack/SMTP |
 | **Service Inventory** | Hardcoded in `ListProgram` | Google Sheet (`Services` tab) | PostgreSQL (`anagtia.services`) |
 | **Checks Supported** | HTTP + Mock SSH | HTTP (`expected_text` + latency) + native SSH | HTTP (`expected_text` + `error.code`) + Multi-Host Agent (`/health`) |
@@ -70,7 +70,7 @@ A complete local/VPS stack is included in [`v3-stack/`](v3-stack):
    `init.sql` automatically creates the `anagtia` schema (`services`, `incident_log`, `check_metrics`) and seeds 4 demo targets (`Company Website`, `Management API` HTTP 500, healthy `postgresql` agent, and failing `payments-worker` agent).
 
 3. **Import & configure in n8n (`http://localhost:5678`):**
-   - Import [`workflows/anagtia_v3_workflow.json`](workflows/anagtia_v3_workflow.json) (or directly from the [official n8n V3 template](https://creators.n8n.io/workflows/25534)).
+   - Import [`workflows/anagtia_v3_workflow.json`](workflows/anagtia_v3_workflow.json) (or directly from the [official n8n V3 template](https://n8n.io/workflows/25534-monitor-incidents-and-send-alerts-with-postgresql-slack-and-ollama/)).
    - Create one **PostgreSQL** credential (`host: postgres`, `db: n8n`, `user: n8n`, `port: 5432`) and assign it to the Postgres nodes.
    - Create one **Header Auth** credential (`Name: Authorization`, `Value: Bearer <ANAGTIA_AGENT_TOKEN>`) and assign it to `CheckAgent`, `CheckAgentRetry`, and `FetchAgentLogs`.
    - Connect **Slack** and **SMTP** credentials (or deactivate those 3 notification nodes temporarily for local AI/DB testing).
