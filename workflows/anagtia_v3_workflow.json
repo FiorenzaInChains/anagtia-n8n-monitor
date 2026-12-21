@@ -4,39 +4,59 @@
     {
       "parameters": {
         "rule": {
-          "interval": [{ "field": "cronExpression", "expression": "0 */5 * * * *" }]
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 */5 * * * *"
+            }
+          ]
         }
       },
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.4,
-      "position": [1344, 1440],
-      "id": "3e100001-0000-4000-8000-000000000001",
+      "position": [
+        -352,
+        288
+      ],
+      "id": "36c70238-0cee-4377-877f-7d3b82293d8e",
       "name": "Every5MinCheck"
     },
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "UPDATE anagtia.execution_locks\nSET locked_until = NOW() + INTERVAL '4 minutes',\n    locked_by = $1\nWHERE lock_name = 'main_monitor_loop'\n  AND locked_until < NOW()\nRETURNING lock_name, locked_by, locked_until;",
+        "query": "SELECT * FROM anagtia.acquire_lock($1);",
         "options": {
           "queryReplacement": "={{ [$execution.id] }}"
         }
       },
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
-      "position": [1568, 1440],
-      "id": "3e100001-0000-4000-8000-000000000002",
+      "position": [
+        -128,
+        288
+      ],
+      "id": "8df9861a-7432-47bd-9bd5-2c1eb680600d",
       "name": "AcquireExecutionLock",
       "alwaysOutputData": true
     },
     {
       "parameters": {
         "conditions": {
-          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 4 },
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
           "conditions": [
             {
-              "id": "3f100001-0000-4000-8000-000000000001",
+              "id": "7f3a1c2e-9b4d-4e81-a6c2-5d8e9f0a1b01",
               "leftValue": "={{ Boolean($json.lock_name) }}",
-              "operator": { "type": "boolean", "operation": "true", "singleValue": true }
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
             }
           ],
           "combinator": "and"
@@ -45,16 +65,22 @@
       },
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.4,
-      "position": [1792, 1440],
-      "id": "3e100001-0000-4000-8000-000000000003",
+      "position": [
+        96,
+        288
+      ],
+      "id": "93c373f7-cd44-46ba-b8e4-f5ac31d7ea95",
       "name": "CheckLockAcquired"
     },
     {
       "parameters": {},
       "type": "n8n-nodes-base.noOp",
       "typeVersion": 1,
-      "position": [2032, 1632],
-      "id": "3e100001-0000-4000-8000-000000000004",
+      "position": [
+        336,
+        480
+      ],
+      "id": "d8c9c8d6-24fc-4a87-a07b-a219a4b4aabf",
       "name": "LockBusySkipped"
     },
     {
@@ -65,8 +91,11 @@
       },
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
-      "position": [2032, 1424],
-      "id": "3e100001-0000-4000-8000-000000000005",
+      "position": [
+        336,
+        272
+      ],
+      "id": "a31de854-11ae-444f-9550-da4b3e7cc9ac",
       "name": "LoadServicesFromPG"
     },
     {
@@ -75,16 +104,24 @@
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [2256, 1424],
-      "id": "3e100001-0000-4000-8000-000000000006",
+      "position": [
+        560,
+        272
+      ],
+      "id": "11ffb1d6-5354-43d8-8241-399128403204",
       "name": "NormalizeServices"
     },
     {
-      "parameters": { "options": {} },
+      "parameters": {
+        "options": {}
+      },
       "type": "n8n-nodes-base.splitInBatches",
       "typeVersion": 3,
-      "position": [2496, 1424],
-      "id": "3e100001-0000-4000-8000-000000000007",
+      "position": [
+        800,
+        272
+      ],
+      "id": "04b8410d-5438-4e65-b082-85a692be1a28",
       "name": "ServiceLoop"
     },
     {
@@ -94,8 +131,11 @@
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [2720, 1584],
-      "id": "3e100001-0000-4000-8000-000000000008",
+      "position": [
+        1024,
+        432
+      ],
+      "id": "6b65899d-a063-40fc-a4b1-c48449035355",
       "name": "PrepCheckTimer"
     },
     {
@@ -104,15 +144,45 @@
           "values": [
             {
               "conditions": {
-                "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 4 },
-                "conditions": [{ "leftValue": "={{ $json.type }}", "rightValue": "http", "operator": { "type": "string", "operation": "equals" }, "id": "3f100001-0000-4000-8000-000000000002" }],
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.type }}",
+                    "rightValue": "http",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "7f3a1c2e-9b4d-4e81-a6c2-5d8e9f0a1b02"
+                  }
+                ],
                 "combinator": "and"
               }
             },
             {
               "conditions": {
-                "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 4 },
-                "conditions": [{ "leftValue": "={{ $json.type }}", "rightValue": "agent", "operator": { "type": "string", "operation": "equals" }, "id": "3f100001-0000-4000-8000-000000000003" }],
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.type }}",
+                    "rightValue": "agent",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "7f3a1c2e-9b4d-4e81-a6c2-5d8e9f0a1b03"
+                  }
+                ],
                 "combinator": "and"
               }
             }
@@ -122,19 +192,33 @@
       },
       "type": "n8n-nodes-base.switch",
       "typeVersion": 3.5,
-      "position": [2944, 1584],
-      "id": "3e100001-0000-4000-8000-000000000009",
+      "position": [
+        1248,
+        432
+      ],
+      "id": "fe23200f-d77a-455a-847e-ced0044daafe",
       "name": "RouteCheckType"
     },
     {
       "parameters": {
         "url": "={{ $json.target }}",
-        "options": { "response": { "response": { "fullResponse": true, "neverError": true } }, "timeout": 10000 }
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          },
+          "timeout": 10000
+        }
       },
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
-      "position": [3184, 1488],
-      "id": "3e100001-0000-4000-8000-000000000010",
+      "position": [
+        1488,
+        336
+      ],
+      "id": "431fdaa9-650e-4b6a-8c6a-04e9e36db5ce",
       "name": "CheckHTTP",
       "onError": "continueErrorOutput"
     },
@@ -143,12 +227,23 @@
         "url": "={{ $json.target }}",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
-        "options": { "response": { "response": { "fullResponse": true, "neverError": true } }, "timeout": 10000 }
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          },
+          "timeout": 10000
+        }
       },
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
-      "position": [3184, 1696],
-      "id": "3e100001-0000-4000-8000-000000000011",
+      "position": [
+        1488,
+        544
+      ],
+      "id": "f45f940e-4205-488f-8d6c-1cbbc3629590",
       "name": "CheckAgent",
       "onError": "continueErrorOutput"
     },
@@ -158,40 +253,71 @@
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [3424, 1584],
-      "id": "3e100001-0000-4000-8000-000000000012",
+      "position": [
+        1728,
+        432
+      ],
+      "id": "ce1ddaf6-b924-428e-9630-2773cead9a7b",
       "name": "RecordCheckResult"
     },
     {
       "parameters": {
         "conditions": {
-          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 4 },
-          "conditions": [{ "id": "3f100001-0000-4000-8000-000000000004", "leftValue": "={{ $json.check_status }}", "rightValue": "down", "operator": { "type": "string", "operation": "equals" } }],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "7f3a1c2e-9b4d-4e81-a6c2-5d8e9f0a1b04",
+              "leftValue": "={{ $json.check_status }}",
+              "rightValue": "down",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
           "combinator": "and"
         },
         "options": {}
       },
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.4,
-      "position": [3696, 1424],
-      "id": "3e100001-0000-4000-8000-000000000013",
+      "position": [
+        2000,
+        272
+      ],
+      "id": "9d4316c3-39bb-4e15-b288-8d2969a167f4",
       "name": "FilterNeedsRetry"
     },
     {
-      "parameters": { "amount": 60 },
+      "parameters": {
+        "amount": 60
+      },
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
-      "position": [3936, 1280],
-      "id": "3e100001-0000-4000-8000-000000000014",
+      "position": [
+        2240,
+        128
+      ],
+      "id": "44ff32e2-e9f4-4215-bf9f-92418ce673f8",
       "name": "Wait60Sec",
-      "webhookId": "3g100001-0000-4000-8000-000000000001"
+      "webhookId": "62c8f592-7ff1-496b-af7d-3dd6b50f5e62"
     },
     {
-      "parameters": { "options": {} },
+      "parameters": {
+        "options": {}
+      },
       "type": "n8n-nodes-base.splitInBatches",
       "typeVersion": 3,
-      "position": [4160, 1280],
-      "id": "3e100001-0000-4000-8000-000000000015",
+      "position": [
+        2464,
+        128
+      ],
+      "id": "a1b95dfb-b2f3-4e4c-bbb0-1f84a003cacc",
       "name": "RetryLoop"
     },
     {
@@ -201,8 +327,11 @@
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [4384, 1456],
-      "id": "3e100001-0000-4000-8000-000000000016",
+      "position": [
+        2688,
+        304
+      ],
+      "id": "f081b892-8213-4af9-8ce6-4c49343baa1e",
       "name": "PrepRetryTimer"
     },
     {
@@ -211,15 +340,45 @@
           "values": [
             {
               "conditions": {
-                "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 4 },
-                "conditions": [{ "leftValue": "={{ $json.type }}", "rightValue": "http", "operator": { "type": "string", "operation": "equals" }, "id": "3f100001-0000-4000-8000-000000000005" }],
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.type }}",
+                    "rightValue": "http",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "7f3a1c2e-9b4d-4e81-a6c2-5d8e9f0a1b05"
+                  }
+                ],
                 "combinator": "and"
               }
             },
             {
               "conditions": {
-                "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 4 },
-                "conditions": [{ "leftValue": "={{ $json.type }}", "rightValue": "agent", "operator": { "type": "string", "operation": "equals" }, "id": "3f100001-0000-4000-8000-000000000006" }],
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.type }}",
+                    "rightValue": "agent",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "7f3a1c2e-9b4d-4e81-a6c2-5d8e9f0a1b06"
+                  }
+                ],
                 "combinator": "and"
               }
             }
@@ -229,19 +388,33 @@
       },
       "type": "n8n-nodes-base.switch",
       "typeVersion": 3.5,
-      "position": [4608, 1456],
-      "id": "3e100001-0000-4000-8000-000000000017",
+      "position": [
+        2912,
+        304
+      ],
+      "id": "995f53c9-d47f-43a4-8bbc-1e622951d17b",
       "name": "RouteRetryType"
     },
     {
       "parameters": {
         "url": "={{ $json.target }}",
-        "options": { "response": { "response": { "fullResponse": true, "neverError": true } }, "timeout": 10000 }
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          },
+          "timeout": 10000
+        }
       },
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
-      "position": [4848, 1360],
-      "id": "3e100001-0000-4000-8000-000000000018",
+      "position": [
+        3152,
+        208
+      ],
+      "id": "8162537d-26a3-4ddb-860a-45259fa41d8b",
       "name": "CheckHTTPRetry",
       "onError": "continueErrorOutput"
     },
@@ -250,12 +423,23 @@
         "url": "={{ $json.target }}",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
-        "options": { "response": { "response": { "fullResponse": true, "neverError": true } }, "timeout": 10000 }
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          },
+          "timeout": 10000
+        }
       },
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
-      "position": [4848, 1568],
-      "id": "3e100001-0000-4000-8000-000000000019",
+      "position": [
+        3152,
+        416
+      ],
+      "id": "1efe78db-8464-4dbf-8b05-0c3d0010789e",
       "name": "CheckAgentRetry",
       "onError": "continueErrorOutput"
     },
@@ -265,38 +449,50 @@
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [5088, 1456],
-      "id": "3e100001-0000-4000-8000-000000000020",
+      "position": [
+        3392,
+        304
+      ],
+      "id": "58629d8b-70f4-4fc7-82f6-c8364b011179",
       "name": "RecordRetryResult"
     },
     {
       "parameters": {},
       "type": "n8n-nodes-base.noOp",
       "typeVersion": 1,
-      "position": [3936, 1712],
-      "id": "3e100001-0000-4000-8000-000000000021",
+      "position": [
+        2240,
+        560
+      ],
+      "id": "ad21081c-627c-47c0-9fef-981f3be70b29",
       "name": "SkipRetry"
     },
     {
-      "parameters": { "mode": "append", "options": {} },
+      "parameters": {},
       "type": "n8n-nodes-base.merge",
       "typeVersion": 3,
-      "position": [5360, 1312],
-      "id": "3e100001-0000-4000-8000-000000000022",
+      "position": [
+        3664,
+        160
+      ],
+      "id": "d9604f39-d40d-4729-8f7b-5892c0a6c8f6",
       "name": "MergeAllResults"
     },
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "UPDATE anagtia.services s\nSET\n  last_status = CASE\n    WHEN $2 = 'down' THEN 'down'\n    WHEN old_s.prev_status = 'down' AND (old_s.prev_successes + 1) < s.recovery_threshold THEN 'down'\n    ELSE $2\n  END,\n  last_checked_at = NULLIF($3, '')::timestamptz,\n  last_latency_ms = $4,\n  consecutive_failures = CASE\n    WHEN $2 = 'down' THEN old_s.prev_failures + 1\n    WHEN old_s.prev_status = 'down' AND (old_s.prev_successes + 1) < s.recovery_threshold THEN old_s.prev_failures\n    ELSE 0\n  END,\n  consecutive_successes = CASE\n    WHEN $2 = 'down' THEN 0\n    WHEN old_s.prev_status = 'down' AND (old_s.prev_successes + 1) < s.recovery_threshold THEN old_s.prev_successes + 1\n    ELSE 0\n  END,\n  incident_started_at = CASE\n    WHEN $2 = 'down' AND old_s.prev_status <> 'down' THEN COALESCE(NULLIF($5, '')::timestamptz, NOW())\n    WHEN $2 = 'down' AND old_s.prev_status = 'down' THEN COALESCE(old_s.prev_incident_started_at, NULLIF($5, '')::timestamptz, NOW())\n    WHEN old_s.prev_status = 'down' AND (old_s.prev_successes + 1) < s.recovery_threshold THEN old_s.prev_incident_started_at\n    ELSE NULL\n  END,\n  last_alert_at = CASE\n    WHEN $2 = 'down' AND old_s.prev_status <> 'down' THEN NOW()\n    WHEN $2 = 'down' AND old_s.prev_status = 'down' AND (old_s.prev_last_alert_at IS NULL OR NOW() - old_s.prev_last_alert_at >= (s.cooldown_minutes * INTERVAL '1 minute')) THEN NOW()\n    WHEN $2 = 'degraded' AND old_s.prev_status = 'up' THEN NOW()\n    WHEN old_s.prev_status = 'down' AND $2 <> 'down' AND (old_s.prev_successes + 1) >= s.recovery_threshold THEN NULL\n    ELSE old_s.prev_last_alert_at\n  END,\n  slack_thread_ts = CASE\n    WHEN old_s.prev_status = 'down' AND $2 <> 'down' AND (old_s.prev_successes + 1) >= s.recovery_threshold THEN ''\n    ELSE old_s.prev_slack_thread_ts\n  END,\n  slack_channel_id = CASE\n    WHEN old_s.prev_status = 'down' AND $2 <> 'down' AND (old_s.prev_successes + 1) >= s.recovery_threshold THEN ''\n    ELSE old_s.prev_slack_channel_id\n  END,\n  last_error = $6,\n  updated_at = NOW()\nFROM (\n  SELECT\n    service_id,\n    last_status AS prev_status,\n    consecutive_failures AS prev_failures,\n    consecutive_successes AS prev_successes,\n    incident_started_at AS prev_incident_started_at,\n    last_alert_at AS prev_last_alert_at,\n    slack_thread_ts AS prev_slack_thread_ts,\n    slack_channel_id AS prev_slack_channel_id\n  FROM anagtia.services\n  WHERE service_id = $1\n  FOR UPDATE\n) old_s\nWHERE s.service_id = old_s.service_id\nRETURNING\n  s.service_id,\n  s.program_name,\n  s.type,\n  s.target,\n  s.owner_team,\n  s.severity,\n  s.slack_channel,\n  s.recipient,\n  s.recovery_threshold,\n  s.cooldown_minutes,\n  old_s.prev_status,\n  s.last_status AS curr_status,\n  s.consecutive_failures,\n  s.consecutive_successes,\n  old_s.prev_slack_thread_ts,\n  old_s.prev_slack_channel_id,\n  s.last_latency_ms AS latency_ms,\n  s.last_error AS error_detail,\n  CASE\n    WHEN $2 = 'down' AND old_s.prev_status <> 'down' THEN 'incident_opened'\n    WHEN $2 = 'down' AND old_s.prev_status = 'down' AND (old_s.prev_last_alert_at IS NULL OR NOW() - old_s.prev_last_alert_at >= (s.cooldown_minutes * INTERVAL '1 minute')) THEN 'incident_reminder'\n    WHEN $2 = 'down' AND old_s.prev_status = 'down' THEN 'suppressed_cooldown'\n    WHEN $2 <> 'down' AND old_s.prev_status = 'down' AND (old_s.prev_successes + 1) < s.recovery_threshold THEN 'recovering_pending'\n    WHEN $2 <> 'down' AND old_s.prev_status = 'down' THEN 'incident_resolved'\n    WHEN $2 = 'degraded' AND old_s.prev_status = 'up' THEN 'latency_degraded'\n    ELSE 'healthy_no_alert'\n  END AS action,\n  CASE\n    WHEN $2 <> 'down' AND old_s.prev_status = 'down' AND (old_s.prev_successes + 1) >= s.recovery_threshold AND old_s.prev_incident_started_at IS NOT NULL\n      THEN GREATEST(1, ROUND(EXTRACT(EPOCH FROM (NOW() - old_s.prev_incident_started_at)) / 60.0))::integer\n    ELSE 0\n  END AS downtime_minutes;",
+        "query": "SELECT * FROM anagtia.record_service_check($1, $2, $3, $4, $5, $6);",
         "options": {
-          "queryReplacement": "={{ [$json.service_id, $json.final_status || $json.check_status, $json.checked_at, $json.latency_ms, $json.first_failed_at || '', $json.error_detail || ''] }}"
+          "queryReplacement": "={{ [$json.service_id, $json.final_status || $json.check_status, $json.checked_at, Math.round(Number($json.latency_ms) || 0), $json.first_failed_at || '', $json.error_detail || ''] }}"
         }
       },
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
-      "position": [5584, 1312],
-      "id": "3e100001-0000-4000-8000-000000000023",
+      "position": [
+        3888,
+        160
+      ],
+      "id": "f0218fd7-1e91-4797-8cc4-c445268e1628",
       "name": "AtomicUpdateServiceState"
     },
     {
@@ -305,80 +501,128 @@
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [5808, 1312],
-      "id": "3e100001-0000-4000-8000-000000000024",
+      "position": [
+        4112,
+        160
+      ],
+      "id": "51de9fc7-2e05-4f9c-8685-eb85b2e35a4d",
       "name": "DeriveActionFlags"
     },
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "UPDATE anagtia.execution_locks\nSET locked_until = NOW() - INTERVAL '1 second', locked_by = ''\nWHERE lock_name = 'main_monitor_loop' AND locked_by = $1;",
+        "query": "SELECT anagtia.release_lock($1);",
         "options": {
           "queryReplacement": "={{ [$execution.id] }}"
         }
       },
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
-      "position": [6096, 992],
-      "id": "3e100001-0000-4000-8000-000000000025",
+      "position": [
+        4400,
+        -160
+      ],
+      "id": "8fb55e0d-2f15-4e16-b6e2-390b364dcda3",
       "name": "ReleaseExecutionLock"
     },
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "INSERT INTO anagtia.check_metrics (service_id, status, latency_ms, status_code)\nVALUES ($1, $2, $3, $4);",
+        "query": "INSERT INTO anagtia.check_metrics (service_id, status, latency_ms, status_code) VALUES ($1, $2, $3, $4);",
         "options": {
           "queryReplacement": "={{ [$json.service_id, $json.curr_status, $json.latency_ms, $json.status_code] }}"
         }
       },
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
-      "position": [6096, 1168],
-      "id": "3e100001-0000-4000-8000-000000000026",
+      "position": [
+        4400,
+        16
+      ],
+      "id": "c750c5c6-c664-4599-84c1-29c71a4f5b23",
       "name": "SaveCheckMetric"
     },
     {
       "parameters": {
         "conditions": {
-          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 4 },
-          "conditions": [{ "id": "3f100001-0000-4000-8000-000000000007", "leftValue": "={{ $json.log_event }}", "operator": { "type": "boolean", "operation": "true", "singleValue": true } }],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "7f3a1c2e-9b4d-4e81-a6c2-5d8e9f0a1b07",
+              "leftValue": "={{ $json.log_event }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
           "combinator": "and"
         },
         "options": {}
       },
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.4,
-      "position": [6096, 1360],
-      "id": "3e100001-0000-4000-8000-000000000027",
+      "position": [
+        4400,
+        208
+      ],
+      "id": "6ebbd8c7-6c6d-4c7c-918a-109c9d5ff141",
       "name": "FilterLogEvents"
     },
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "INSERT INTO anagtia.incident_log (\n  logged_at, service_id, program_name, owner_team, event_type,\n  status, severity, latency_ms, downtime_minutes, error_detail\n) VALUES (\n  NULLIF($1, '')::timestamptz, $2, $3, $4, $5,\n  $6, $7, $8, $9, $10\n);",
+        "query": "INSERT INTO anagtia.incident_log (logged_at, service_id, program_name, owner_team, event_type, status, severity, latency_ms, downtime_minutes, error_detail) VALUES (NULLIF($1, '')::timestamptz, $2, $3, $4, $5, $6, $7, $8, $9, $10);",
         "options": {
           "queryReplacement": "={{ [$json.checked_at, $json.service_id, $json.program_name, $json.owner_team, $json.action, $json.curr_status, $json.severity, $json.latency_ms, $json.downtime_minutes, $json.error_detail] }}"
         }
       },
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
-      "position": [6336, 1360],
-      "id": "3e100001-0000-4000-8000-000000000028",
+      "position": [
+        4640,
+        208
+      ],
+      "id": "db4b975b-bf98-4b97-8f5d-06e18c436a29",
       "name": "AppendIncidentLog"
     },
     {
       "parameters": {
         "conditions": {
-          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 4 },
-          "conditions": [{ "id": "3f100001-0000-4000-8000-000000000008", "leftValue": "={{ $json.notify }}", "operator": { "type": "boolean", "operation": "true", "singleValue": true } }],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "7f3a1c2e-9b4d-4e81-a6c2-5d8e9f0a1b08",
+              "leftValue": "={{ $json.notify }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
           "combinator": "and"
         },
         "options": {}
       },
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.4,
-      "position": [6096, 1776],
-      "id": "3e100001-0000-4000-8000-000000000029",
+      "position": [
+        4400,
+        624
+      ],
+      "id": "22ee53a2-8cec-4dc5-9972-9108741bd8bd",
       "name": "FilterNotify"
     },
     {
@@ -388,38 +632,72 @@
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [6336, 1712],
-      "id": "3e100001-0000-4000-8000-000000000030",
+      "position": [
+        4640,
+        560
+      ],
+      "id": "da7a5c6b-294f-4dd5-a330-db3743ff8018",
       "name": "BuildSlackAlert"
     },
     {
       "parameters": {
         "select": "channel",
-        "channelId": { "__rl": true, "value": "={{ $json.slack_channel }}", "mode": "name" },
+        "channelId": {
+          "__rl": true,
+          "value": "={{ $json.slack_channel }}",
+          "mode": "name"
+        },
         "text": "={{ $json.slack_text }}",
-        "otherOptions": { "thread_ts": "={{ $json.target_thread_ts || undefined }}" }
+        "otherOptions": {
+          "thread_ts": {
+            "replyValues": {
+              "thread_ts": "={{ $json.target_thread_ts || '' }}"
+            }
+          }
+        }
       },
       "type": "n8n-nodes-base.slack",
       "typeVersion": 2.2,
-      "position": [6576, 1712],
-      "id": "3e100001-0000-4000-8000-000000000031",
+      "position": [
+        4880,
+        560
+      ],
+      "id": "190b407e-5f96-452e-b1e3-863658e49a8a",
       "name": "SendSlackNotification",
-      "webhookId": "3g100001-0000-4000-8000-000000000002",
+      "webhookId": "ae7c5f64-65f7-489d-b3cf-6fad3c5f715d",
       "onError": "continueRegularOutput"
     },
     {
       "parameters": {
         "conditions": {
-          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 4 },
-          "conditions": [{ "id": "3f100001-0000-4000-8000-000000000009", "leftValue": "={{ Boolean($json.ts) && $('BuildSlackAlert').item.json.action === 'incident_opened' }}", "operator": { "type": "boolean", "operation": "true", "singleValue": true } }],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "7f3a1c2e-9b4d-4e81-a6c2-5d8e9f0a1b09",
+              "leftValue": "={{ Boolean($json.ts) && $('BuildSlackAlert').item.json.action === 'incident_opened' }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
           "combinator": "and"
         },
         "options": {}
       },
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.4,
-      "position": [6800, 1712],
-      "id": "3e100001-0000-4000-8000-000000000032",
+      "position": [
+        5104,
+        560
+      ],
+      "id": "a2975e6b-795b-454e-8bc8-90a007716259",
       "name": "ShouldSaveThreadTs"
     },
     {
@@ -432,23 +710,44 @@
       },
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
-      "position": [7040, 1712],
-      "id": "3e100001-0000-4000-8000-000000000033",
+      "position": [
+        5344,
+        560
+      ],
+      "id": "1629c35c-1566-4a64-8d5b-f70e5caa82ed",
       "name": "SaveSlackThreadTs"
     },
     {
       "parameters": {
         "conditions": {
-          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 4 },
-          "conditions": [{ "id": "3f100001-0000-4000-8000-000000000010", "leftValue": "={{ $json.send_email }}", "operator": { "type": "boolean", "operation": "true", "singleValue": true } }],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "7f3a1c2e-9b4d-4e81-a6c2-5d8e9f0a1b10",
+              "leftValue": "={{ $json.send_email }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
           "combinator": "and"
         },
         "options": {}
       },
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.4,
-      "position": [6336, 1920],
-      "id": "3e100001-0000-4000-8000-000000000034",
+      "position": [
+        4640,
+        768
+      ],
+      "id": "a595dd47-8332-4b23-9ae9-54abc9c005f0",
       "name": "FilterCriticalEmail"
     },
     {
@@ -457,8 +756,11 @@
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [6576, 1920],
-      "id": "3e100001-0000-4000-8000-000000000035",
+      "position": [
+        4880,
+        768
+      ],
+      "id": "d07142cc-452c-4509-83fa-d186aa0cba62",
       "name": "BuildEmailDigest"
     },
     {
@@ -471,33 +773,59 @@
       },
       "type": "n8n-nodes-base.emailSend",
       "typeVersion": 2.1,
-      "position": [6800, 1920],
-      "id": "3e100001-0000-4000-8000-000000000036",
+      "position": [
+        5104,
+        768
+      ],
+      "id": "c70409e9-bd3a-4421-a154-edecfb0d21df",
       "name": "SendEmailDigest",
-      "webhookId": "3g100001-0000-4000-8000-000000000003",
+      "webhookId": "04096170-9869-45ff-b39d-4e1fe7c2ba1d",
       "onError": "continueRegularOutput"
     },
     {
       "parameters": {
         "conditions": {
-          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 4 },
-          "conditions": [{ "id": "3f100001-0000-4000-8000-000000000011", "leftValue": "={{ $json.run_ai }}", "operator": { "type": "boolean", "operation": "true", "singleValue": true } }],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "7f3a1c2e-9b4d-4e81-a6c2-5d8e9f0a1b11",
+              "leftValue": "={{ $json.run_ai }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
           "combinator": "and"
         },
         "options": {}
       },
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.4,
-      "position": [6096, 2288],
-      "id": "3e100001-0000-4000-8000-000000000037",
+      "position": [
+        4400,
+        1136
+      ],
+      "id": "84411099-6eda-46fd-b592-4a27097078f0",
       "name": "FilterRunAI"
     },
     {
-      "parameters": { "options": {} },
+      "parameters": {
+        "options": {}
+      },
       "type": "n8n-nodes-base.splitInBatches",
       "typeVersion": 3,
-      "position": [6336, 2288],
-      "id": "3e100001-0000-4000-8000-000000000038",
+      "position": [
+        4640,
+        1136
+      ],
+      "id": "0e1abd75-0bd3-43ae-bd02-b20a3c19cfc4",
       "name": "AILoop"
     },
     {
@@ -506,15 +834,45 @@
           "values": [
             {
               "conditions": {
-                "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 4 },
-                "conditions": [{ "leftValue": "={{ $json.type }}", "rightValue": "agent", "operator": { "type": "string", "operation": "equals" }, "id": "3f100001-0000-4000-8000-000000000012" }],
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.type }}",
+                    "rightValue": "agent",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "7f3a1c2e-9b4d-4e81-a6c2-5d8e9f0a1b12"
+                  }
+                ],
                 "combinator": "and"
               }
             },
             {
               "conditions": {
-                "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 4 },
-                "conditions": [{ "leftValue": "={{ $json.type }}", "rightValue": "http", "operator": { "type": "string", "operation": "equals" }, "id": "3f100001-0000-4000-8000-000000000013" }],
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.type }}",
+                    "rightValue": "http",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "7f3a1c2e-9b4d-4e81-a6c2-5d8e9f0a1b13"
+                  }
+                ],
                 "combinator": "and"
               }
             }
@@ -524,8 +882,11 @@
       },
       "type": "n8n-nodes-base.switch",
       "typeVersion": 3.5,
-      "position": [6576, 2416],
-      "id": "3e100001-0000-4000-8000-000000000039",
+      "position": [
+        4880,
+        1264
+      ],
+      "id": "c71ac2d7-5121-4d92-b6a1-9aa8287c6ff8",
       "name": "RouteAIContext"
     },
     {
@@ -533,12 +894,17 @@
         "url": "={{ $json.target.replace('/health', '/logs') + '&lines=30' }}",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
-        "options": { "timeout": 8000 }
+        "options": {
+          "timeout": 8000
+        }
       },
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
-      "position": [6800, 2304],
-      "id": "3e100001-0000-4000-8000-000000000040",
+      "position": [
+        5104,
+        1152
+      ],
+      "id": "3e492943-3ad6-453e-9efd-4a68e59bec30",
       "name": "FetchAgentLogs",
       "onError": "continueRegularOutput"
     },
@@ -548,48 +914,75 @@
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [6800, 2496],
-      "id": "3e100001-0000-4000-8000-000000000041",
+      "position": [
+        5104,
+        1344
+      ],
+      "id": "27de40ce-8359-4443-885a-2f534395a3b8",
       "name": "BuildHTTPContext"
     },
     {
       "parameters": {
-        "jsCode": "// Redact secrets/PII, compute normalized finding-kind signature, and build Ollama prompt\nconst svc = $('AILoop').first().json;\nconst ctx = $input.first().json || {};\n\nconst redact = (text) => String(text || '')\n  .replace(/Bearer\\s+[A-Za-z0-9._-]+/gi, 'Bearer [REDACTED]')\n  .replace(/(password|passwd|secret|api_key|token)\\s*[=:]\\s*[^\\s,;\"']+/gi, '$1=[REDACTED]')\n  .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}/g, '[EMAIL_REDACTED]')\n  .slice(0, 1500);\n\nconst normalizedErr = String(svc.error_detail || 'unknown')\n  .replace(/\\b\\d{4}-\\d{2}-\\d{2}[T ]\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?Z?\\b/g, '<TS>')\n  .replace(/\\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\b/gi, '<UUID>')\n  .replace(/\\s+/g, ' ')\n  .trim()\n  .toLowerCase()\n  .slice(0, 120);\n\nconst errorSignature = `${svc.service_id}::${svc.type}::${svc.status_code ?? 'net'}::${normalizedErr}`;\nconst safeLogs = redact(ctx.logs || svc.error_body_excerpt || 'No logs available');\nconst sysInfo = ctx.system ? JSON.stringify(ctx.system) : 'N/A';\n\nconst prompt = [\n  'You are an SRE incident assistant. Analyze this service failure and reply ONLY with valid JSON containing two keys: \"probable_cause\" (string, max 2 sentences) and \"next_checks\" (array of 3 short strings).',\n  `Service: ${svc.program_name} (${svc.type})`,\n  `Target: ${svc.target}`,\n  `Error: ${svc.error_detail}`,\n  `Host Metrics: ${sysInfo}`,\n  `Sanitized Context/Logs:\\n${safeLogs}`\n].join('\\n\\n');\n\nreturn [{\n  json: {\n    service_id: svc.service_id,\n    program_name: svc.program_name,\n    error_signature: errorSignature,\n    model: 'llama3.2:3b',\n    ollama_body: {\n      model: 'llama3.2:3b',\n      prompt,\n      stream: false,\n      format: 'json',\n      options: { temperature: 0.2, num_predict: 260 }\n    }\n  }\n}];"
+        "jsCode": "// Redact sensitive values, compute normalized error signature, and build Ollama prompt\nconst svc = $('AILoop').first().json;\nconst ctx = $input.first().json || {};\n\nconst redact = (text) => String(text || '')\n  .replace(/Bearer\\s+[A-Za-z0-9._-]+/gi, 'Bearer [REDACTED]')\n  .replace(/(password|passwd|secret|api_key|token)\\s*[=:]\\s*[^\\s,;\"']+/gi, '$1=[REDACTED]')\n  .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}/g, '[EMAIL_REDACTED]')\n  .slice(0, 1500);\n\nconst normalizedErr = String(svc.error_detail || 'unknown')\n  .replace(/\\b\\d{4}-\\d{2}-\\d{2}[T ]\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?Z?\\b/g, '<TS>')\n  .replace(/\\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\b/gi, '<UUID>')\n  .replace(/\\s+/g, ' ')\n  .trim()\n  .toLowerCase()\n  .slice(0, 120);\n\nconst errorSignature = `${svc.service_id}::${svc.type}::${svc.status_code ?? 'net'}::${normalizedErr}`;\nconst safeLogs = redact(ctx.logs || svc.error_body_excerpt || 'No logs available');\nconst sysInfo = ctx.system ? JSON.stringify(ctx.system) : 'N/A';\n\nconst prompt = [\n  'You are an SRE incident assistant. Analyze this service failure and reply ONLY with valid JSON containing two keys: \"probable_cause\" (string, max 2 sentences) and \"next_checks\" (array of 3 short strings).',\n  `Service: ${svc.program_name} (${svc.type})`,\n  `Target: ${svc.target}`,\n  `Error: ${svc.error_detail}`,\n  `Host Metrics: ${sysInfo}`,\n  `Sanitized Context/Logs:\\n${safeLogs}`\n].join('\\n\\n');\n\nreturn [{\n  json: {\n    service_id: svc.service_id,\n    program_name: svc.program_name,\n    error_signature: errorSignature,\n    model: 'llama3.2:3b',\n    ollama_body: {\n      model: 'llama3.2:3b',\n      prompt,\n      stream: false,\n      format: 'json',\n      options: { temperature: 0.2, num_predict: 260 }\n    }\n  }\n}];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [7024, 2400],
-      "id": "3e100001-0000-4000-8000-000000000042",
+      "position": [
+        5328,
+        1248
+      ],
+      "id": "0a1226cf-c236-4387-8840-38fc44aaf4d0",
       "name": "BuildPromptAndSignature"
     },
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "UPDATE anagtia.ai_cache\nSET hit_count = hit_count + 1, updated_at = NOW()\nWHERE error_signature = $1\n  AND updated_at > NOW() - INTERVAL '7 days'\nRETURNING error_signature, ai_analysis, hit_count;",
+        "query": "SELECT * FROM anagtia.lookup_ai_cache($1);",
         "options": {
           "queryReplacement": "={{ [$json.error_signature] }}"
         }
       },
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
-      "position": [7248, 2400],
-      "id": "3e100001-0000-4000-8000-000000000043",
+      "position": [
+        5552,
+        1248
+      ],
+      "id": "4f5113b7-b78b-4e75-afef-4578c70af0bc",
       "name": "LookupAICache",
       "alwaysOutputData": true
     },
     {
       "parameters": {
         "conditions": {
-          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 4 },
-          "conditions": [{ "id": "3f100001-0000-4000-8000-000000000014", "leftValue": "={{ Boolean($json.ai_analysis) }}", "operator": { "type": "boolean", "operation": "true", "singleValue": true } }],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "7f3a1c2e-9b4d-4e81-a6c2-5d8e9f0a1b14",
+              "leftValue": "={{ Boolean($json.ai_analysis) }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
           "combinator": "and"
         },
         "options": {}
       },
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.4,
-      "position": [7472, 2400],
-      "id": "3e100001-0000-4000-8000-000000000044",
+      "position": [
+        5776,
+        1248
+      ],
+      "id": "3576fbc1-0b52-469b-b25c-23007e17bfa7",
       "name": "IsAICacheHit"
     },
     {
@@ -598,8 +991,11 @@
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [7712, 2272],
-      "id": "3e100001-0000-4000-8000-000000000045",
+      "position": [
+        6016,
+        1120
+      ],
+      "id": "2f309370-29da-4bbe-a621-cc3caa2d44f8",
       "name": "FormatCachedReply"
     },
     {
@@ -609,12 +1005,17 @@
         "sendBody": true,
         "specifyBody": "json",
         "jsonBody": "={{ JSON.stringify($('BuildPromptAndSignature').first().json.ollama_body) }}",
-        "options": { "timeout": 30000 }
+        "options": {
+          "timeout": 30000
+        }
       },
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
-      "position": [7712, 2512],
-      "id": "3e100001-0000-4000-8000-000000000046",
+      "position": [
+        6016,
+        1360
+      ],
+      "id": "755d447e-fd86-454d-ad79-3f4079e4e80e",
       "name": "AskOllamaRCA",
       "onError": "continueRegularOutput"
     },
@@ -624,22 +1025,61 @@
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [7936, 2512],
-      "id": "3e100001-0000-4000-8000-000000000047",
+      "position": [
+        6240,
+        1360
+      ],
+      "id": "9018fc7f-83f2-4809-a56c-b156a66f2563",
       "name": "ParseAndPrepareCache"
     },
     {
       "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "7f3a1c2e-9b4d-4e81-a6c2-5d8e9f0a1b15",
+              "leftValue": "={{ $json.ai_succeeded }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        6448,
+        1360
+      ],
+      "id": "e0041357-3128-4586-874a-b73310d46839",
+      "name": "ShouldCacheAI"
+    },
+    {
+      "parameters": {
         "operation": "executeQuery",
-        "query": "INSERT INTO anagtia.ai_cache (error_signature, service_id, model, ai_analysis)\nSELECT $1, $2, $3, $4\nWHERE $5 = TRUE\nON CONFLICT (error_signature) DO UPDATE SET\n  ai_analysis = EXCLUDED.ai_analysis,\n  model = EXCLUDED.model,\n  hit_count = 1,\n  updated_at = NOW();",
+        "query": "SELECT anagtia.save_ai_cache($1, $2, $3, $4);",
         "options": {
-          "queryReplacement": "={{ [$json.error_signature, $json.service_id, $json.model, $json.ai_analysis, $json.ai_succeeded] }}"
+          "queryReplacement": "={{ [$json.error_signature, $json.service_id, $json.model, $json.ai_analysis] }}"
         }
       },
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
-      "position": [8160, 2512],
-      "id": "3e100001-0000-4000-8000-000000000048",
+      "position": [
+        6672,
+        1312
+      ],
+      "id": "cf3d869f-2c36-455e-a3fb-70a6d1752329",
       "name": "SaveAICache",
       "alwaysOutputData": true
     },
@@ -649,77 +1089,105 @@
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [8384, 2512],
-      "id": "3e100001-0000-4000-8000-000000000049",
+      "position": [
+        6896,
+        1360
+      ],
+      "id": "a624e940-06f6-4a44-a08a-038decdcdbb7",
       "name": "EmitFreshAIReply"
     },
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "WITH upd AS (\n  UPDATE anagtia.incident_log\n  SET ai_analysis = $1\n  WHERE id = (\n    SELECT id FROM anagtia.incident_log\n    WHERE service_id = $2 AND event_type = 'incident_opened'\n    ORDER BY logged_at DESC LIMIT 1\n  )\n  RETURNING id\n)\nSELECT $2::text AS service_id, $3::text AS slack_ai_text, (SELECT count(*) FROM upd) AS updated_rows;",
+        "query": "SELECT * FROM anagtia.save_ai_analysis($1, $2, $3);",
         "options": {
           "queryReplacement": "={{ [$json.ai_analysis, $json.service_id, $json.slack_ai_text] }}"
         }
       },
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
-      "position": [8624, 2384],
-      "id": "3e100001-0000-4000-8000-000000000050",
+      "position": [
+        7136,
+        1232
+      ],
+      "id": "8fa255b5-5897-4639-ba8b-ca0ccf5ff598",
       "name": "SaveAIAnalysisToLog"
     },
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "SELECT service_id, slack_thread_ts, slack_channel, $2::text AS slack_ai_text\nFROM anagtia.services\nWHERE service_id = $1;",
+        "query": "SELECT service_id, slack_thread_ts, slack_channel, $2::text AS slack_ai_text FROM anagtia.services WHERE service_id = $1;",
         "options": {
           "queryReplacement": "={{ [$json.service_id, $json.slack_ai_text] }}"
         }
       },
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
-      "position": [8848, 2384],
-      "id": "3e100001-0000-4000-8000-000000000051",
+      "position": [
+        7360,
+        1232
+      ],
+      "id": "fc13ecf7-301f-4a32-90db-0feaedf1781a",
       "name": "GetServiceThread"
     },
     {
       "parameters": {
         "select": "channel",
-        "channelId": { "__rl": true, "value": "={{ $json.slack_channel }}", "mode": "name" },
+        "channelId": {
+          "__rl": true,
+          "value": "={{ $json.slack_channel }}",
+          "mode": "name"
+        },
         "text": "={{ $json.slack_ai_text }}",
-        "otherOptions": { "thread_ts": "={{ $json.slack_thread_ts || undefined }}" }
+        "otherOptions": {
+          "thread_ts": {
+            "replyValues": {
+              "thread_ts": "={{ $json.slack_thread_ts || '' }}"
+            }
+          }
+        }
       },
       "type": "n8n-nodes-base.slack",
       "typeVersion": 2.2,
-      "position": [9072, 2384],
-      "id": "3e100001-0000-4000-8000-000000000052",
+      "position": [
+        7584,
+        1232
+      ],
+      "id": "28c3e67b-ccfd-4da2-830e-60e0f44a0bb7",
       "name": "PostAIAnalysisToSlack",
-      "webhookId": "3g100001-0000-4000-8000-000000000004",
+      "webhookId": "5c620eb9-b66d-4cf6-a5e4-326258c3d87d",
       "onError": "continueRegularOutput"
     },
     {
       "parameters": {
-        "content": "# 🐍 Anagtia V3.1 — Atomic PostgreSQL & Cached Local AI\n\nUpgrades V3.0 with **lease-based concurrency locking**, **atomic SQL `UPDATE ... RETURNING` state transitions**, and **finding-kind AI diagnosis caching**.\n\n## What's New in V3.1\n1. **Execution Lease Lock:** `AcquireExecutionLock` prevents overlapping runs via a 4-minute TTL lease in `anagtia.execution_locks`.\n2. **Atomic State & Hysteresis:** `AtomicUpdateServiceState` updates streaks and recovery hysteresis directly inside PostgreSQL (`SELECT ... FOR UPDATE` + `RETURNING`), eliminating read-modify-write races.\n3. **AI Signature Cache:** `LookupAICache` reuses recent Ollama diagnoses (`anagtia.ai_cache`) for identical normalized error signatures (`hit_count + 1`), calling Ollama only on new failure kinds.\n\n## Credentials Required\n- **PostgreSQL:** All Postgres nodes (`host: postgres`, `db: n8n`, `user: n8n`)\n- **Header Auth (`Authorization: Bearer <TOKEN>`):** `CheckAgent`, `CheckAgentRetry`, `FetchAgentLogs`\n- **Slack & SMTP:** `SendSlackNotification`, `PostAIAnalysisToSlack`, `SendEmailDigest`",
+        "content": "# 🐍 Anagtia V3.1 — Atomic PostgreSQL & Cached Local AI\n\nUpgrades V3.0 with **lease-based concurrency locking**, **atomic database state transitions**, and **finding-kind AI diagnosis caching**.\n\n## What's New in V3.1\n1. **Execution Lease Lock:** Prevents overlapping runs via a 4-minute TTL lease in `anagtia.execution_locks`.\n2. **Atomic State & Hysteresis:** Calls `anagtia.record_service_check(...)` to compute streaks and recovery hysteresis atomically inside PostgreSQL.\n3. **AI Signature Cache:** Checks `anagtia.ai_cache` for identical normalized error signatures (7-day TTL), calling Ollama only on new failure kinds.\n\n## Required DB Setup\nRun `v3-stack/init.sql` (fresh install) or `v3-stack/migrations_v3_1.sql` (upgrade from V3.0) from the GitHub repo.\n\n## Credentials Required\n- **PostgreSQL:** All Postgres nodes (`host: postgres`, `db: n8n`, `user: n8n`)\n- **Header Auth (`Authorization: Bearer <TOKEN>`):** `CheckAgent`, `CheckAgentRetry`, `FetchAgentLogs`\n- **Slack & SMTP:** `SendSlackNotification`, `PostAIAnalysisToSlack`, `SendEmailDigest`",
         "height": 784,
         "width": 496,
         "color": 7
       },
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [784, 1136],
-      "id": "3h100001-0000-4000-8000-000000000001",
+      "position": [
+        -912,
+        -16
+      ],
+      "id": "b9c2a360-34f8-41a6-8649-a34c19e1eee4",
       "name": "OverviewStickyNote"
     },
     {
       "parameters": {
-        "content": "## 1. Lease Lock & PostgreSQL Inventory\nAcquires `main_monitor_loop` lease (4m TTL) before loading active targets from `anagtia.services`. Concurrent ticks exit cleanly via `LockBusySkipped`.",
+        "content": "## 1. Lease Lock & PostgreSQL Inventory\nAcquires the `main_monitor_loop` lease (4m TTL) before loading active targets from `anagtia.services`. Concurrent ticks exit cleanly via `LockBusySkipped`.",
         "height": 544,
         "width": 1136,
         "color": 5
       },
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [1312, 1264],
-      "id": "3h100001-0000-4000-8000-000000000002",
+      "position": [
+        -384,
+        112
+      ],
+      "id": "6d394a06-53bc-4507-ae7c-f7da10ecf2d0",
       "name": "Step1StickyNote"
     },
     {
@@ -731,8 +1199,11 @@
       },
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [2464, 1264],
-      "id": "3h100001-0000-4000-8000-000000000003",
+      "position": [
+        768,
+        112
+      ],
+      "id": "bf4a0b30-9c07-451b-8572-fefc70c8997c",
       "name": "Step2StickyNote"
     },
     {
@@ -744,179 +1215,722 @@
       },
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [3648, 1120],
-      "id": "3h100001-0000-4000-8000-000000000004",
+      "position": [
+        1952,
+        -32
+      ],
+      "id": "0379f2e0-37c5-4e29-9692-8255175386bf",
       "name": "Step3StickyNote"
     },
     {
       "parameters": {
-        "content": "## 4. Atomic State Engine, Lock Release & DB Sync\n`AtomicUpdateServiceState` updates streaks & hysteresis atomically in Postgres (`RETURNING`), then releases the execution lease and writes metrics/logs.",
+        "content": "## 4. Atomic State Engine, Lock Release & DB Sync\nRuns `anagtia.record_service_check(...)` to compute streaks & hysteresis atomically inside PostgreSQL, then releases the lease and saves metrics/logs.",
         "height": 736,
         "width": 1248,
         "color": 4
       },
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [5312, 832],
-      "id": "3h100001-0000-4000-8000-000000000005",
+      "position": [
+        3616,
+        -320
+      ],
+      "id": "8ff5e4bd-8c5f-4b80-b744-33647522a52c",
       "name": "Step4StickyNote"
     },
     {
       "parameters": {
         "content": "## 5. Multi-Channel Escalation (Slack Threads + Email)\nPosts immediate alerts to Slack, saves `thread_ts` for reminders & recovery, and emails a team digest for `critical` events.",
         "height": 480,
-        "width": 1200,
-        "color": 1
+        "width": 1200
       },
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [6048, 1600],
-      "id": "3h100001-0000-4000-8000-000000000006",
+      "position": [
+        4352,
+        448
+      ],
+      "id": "ec56c209-3fa0-49c4-b63a-b95502cbff1a",
       "name": "Step5StickyNote"
     },
     {
       "parameters": {
         "content": "## 6. Cached Async Ollama RCA (Non-Blocking)\nComputes normalized `error_signature`, checks `anagtia.ai_cache` (7-day TTL), calls Ollama only on cache misses (30s timeout), saves to `incident_log`, and replies in `thread_ts`.",
         "height": 576,
-        "width": 3248,
+        "width": 3456,
         "color": 3
       },
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [6048, 2112],
-      "id": "3h100001-0000-4000-8000-000000000007",
+      "position": [
+        4352,
+        960
+      ],
+      "id": "fef822d1-0c39-4b79-8386-788f4353f350",
       "name": "Step6StickyNote"
     }
   ],
   "pinData": {},
   "connections": {
-    "Every5MinCheck": { "main": [[{ "node": "AcquireExecutionLock", "type": "main", "index": 0 }]] },
-    "AcquireExecutionLock": { "main": [[{ "node": "CheckLockAcquired", "type": "main", "index": 0 }]] },
+    "Every5MinCheck": {
+      "main": [
+        [
+          {
+            "node": "AcquireExecutionLock",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AcquireExecutionLock": {
+      "main": [
+        [
+          {
+            "node": "CheckLockAcquired",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
     "CheckLockAcquired": {
       "main": [
-        [{ "node": "LoadServicesFromPG", "type": "main", "index": 0 }],
-        [{ "node": "LockBusySkipped", "type": "main", "index": 0 }]
+        [
+          {
+            "node": "LoadServicesFromPG",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "LockBusySkipped",
+            "type": "main",
+            "index": 0
+          }
+        ]
       ]
     },
-    "LoadServicesFromPG": { "main": [[{ "node": "NormalizeServices", "type": "main", "index": 0 }]] },
-    "NormalizeServices": { "main": [[{ "node": "ServiceLoop", "type": "main", "index": 0 }]] },
+    "LoadServicesFromPG": {
+      "main": [
+        [
+          {
+            "node": "NormalizeServices",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "NormalizeServices": {
+      "main": [
+        [
+          {
+            "node": "ServiceLoop",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
     "ServiceLoop": {
       "main": [
-        [{ "node": "FilterNeedsRetry", "type": "main", "index": 0 }],
-        [{ "node": "PrepCheckTimer", "type": "main", "index": 0 }]
+        [
+          {
+            "node": "FilterNeedsRetry",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "PrepCheckTimer",
+            "type": "main",
+            "index": 0
+          }
+        ]
       ]
     },
-    "PrepCheckTimer": { "main": [[{ "node": "RouteCheckType", "type": "main", "index": 0 }]] },
+    "PrepCheckTimer": {
+      "main": [
+        [
+          {
+            "node": "RouteCheckType",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
     "RouteCheckType": {
       "main": [
-        [{ "node": "CheckHTTP", "type": "main", "index": 0 }],
-        [{ "node": "CheckAgent", "type": "main", "index": 0 }]
+        [
+          {
+            "node": "CheckHTTP",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "CheckAgent",
+            "type": "main",
+            "index": 0
+          }
+        ]
       ]
     },
     "CheckHTTP": {
       "main": [
-        [{ "node": "RecordCheckResult", "type": "main", "index": 0 }],
-        [{ "node": "RecordCheckResult", "type": "main", "index": 0 }]
+        [
+          {
+            "node": "RecordCheckResult",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "RecordCheckResult",
+            "type": "main",
+            "index": 0
+          }
+        ]
       ]
     },
     "CheckAgent": {
       "main": [
-        [{ "node": "RecordCheckResult", "type": "main", "index": 0 }],
-        [{ "node": "RecordCheckResult", "type": "main", "index": 0 }]
+        [
+          {
+            "node": "RecordCheckResult",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "RecordCheckResult",
+            "type": "main",
+            "index": 0
+          }
+        ]
       ]
     },
-    "RecordCheckResult": { "main": [[{ "node": "ServiceLoop", "type": "main", "index": 0 }]] },
+    "RecordCheckResult": {
+      "main": [
+        [
+          {
+            "node": "ServiceLoop",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
     "FilterNeedsRetry": {
       "main": [
-        [{ "node": "Wait60Sec", "type": "main", "index": 0 }],
-        [{ "node": "SkipRetry", "type": "main", "index": 0 }]
+        [
+          {
+            "node": "Wait60Sec",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "SkipRetry",
+            "type": "main",
+            "index": 0
+          }
+        ]
       ]
     },
-    "Wait60Sec": { "main": [[{ "node": "RetryLoop", "type": "main", "index": 0 }]] },
+    "Wait60Sec": {
+      "main": [
+        [
+          {
+            "node": "RetryLoop",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
     "RetryLoop": {
       "main": [
-        [{ "node": "MergeAllResults", "type": "main", "index": 0 }],
-        [{ "node": "PrepRetryTimer", "type": "main", "index": 0 }]
+        [
+          {
+            "node": "MergeAllResults",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "PrepRetryTimer",
+            "type": "main",
+            "index": 0
+          }
+        ]
       ]
     },
-    "PrepRetryTimer": { "main": [[{ "node": "RouteRetryType", "type": "main", "index": 0 }]] },
+    "PrepRetryTimer": {
+      "main": [
+        [
+          {
+            "node": "RouteRetryType",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
     "RouteRetryType": {
       "main": [
-        [{ "node": "CheckHTTPRetry", "type": "main", "index": 0 }],
-        [{ "node": "CheckAgentRetry", "type": "main", "index": 0 }]
+        [
+          {
+            "node": "CheckHTTPRetry",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "CheckAgentRetry",
+            "type": "main",
+            "index": 0
+          }
+        ]
       ]
     },
     "CheckHTTPRetry": {
       "main": [
-        [{ "node": "RecordRetryResult", "type": "main", "index": 0 }],
-        [{ "node": "RecordRetryResult", "type": "main", "index": 0 }]
+        [
+          {
+            "node": "RecordRetryResult",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "RecordRetryResult",
+            "type": "main",
+            "index": 0
+          }
+        ]
       ]
     },
     "CheckAgentRetry": {
       "main": [
-        [{ "node": "RecordRetryResult", "type": "main", "index": 0 }],
-        [{ "node": "RecordRetryResult", "type": "main", "index": 0 }]
+        [
+          {
+            "node": "RecordRetryResult",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "RecordRetryResult",
+            "type": "main",
+            "index": 0
+          }
+        ]
       ]
     },
-    "RecordRetryResult": { "main": [[{ "node": "RetryLoop", "type": "main", "index": 0 }]] },
-    "SkipRetry": { "main": [[{ "node": "MergeAllResults", "type": "main", "index": 1 }]] },
-    "MergeAllResults": { "main": [[{ "node": "AtomicUpdateServiceState", "type": "main", "index": 0 }]] },
-    "AtomicUpdateServiceState": { "main": [[{ "node": "DeriveActionFlags", "type": "main", "index": 0 }]] },
+    "RecordRetryResult": {
+      "main": [
+        [
+          {
+            "node": "RetryLoop",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SkipRetry": {
+      "main": [
+        [
+          {
+            "node": "MergeAllResults",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "MergeAllResults": {
+      "main": [
+        [
+          {
+            "node": "AtomicUpdateServiceState",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AtomicUpdateServiceState": {
+      "main": [
+        [
+          {
+            "node": "DeriveActionFlags",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
     "DeriveActionFlags": {
-      "main": [[
-        { "node": "ReleaseExecutionLock", "type": "main", "index": 0 },
-        { "node": "SaveCheckMetric", "type": "main", "index": 0 },
-        { "node": "FilterLogEvents", "type": "main", "index": 0 },
-        { "node": "FilterNotify", "type": "main", "index": 0 },
-        { "node": "FilterRunAI", "type": "main", "index": 0 }
-      ]]
+      "main": [
+        [
+          {
+            "node": "ReleaseExecutionLock",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "SaveCheckMetric",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "FilterLogEvents",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "FilterNotify",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "FilterRunAI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
-    "FilterLogEvents": { "main": [[{ "node": "AppendIncidentLog", "type": "main", "index": 0 }]] },
+    "FilterLogEvents": {
+      "main": [
+        [
+          {
+            "node": "AppendIncidentLog",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
     "FilterNotify": {
-      "main": [[
-        { "node": "BuildSlackAlert", "type": "main", "index": 0 },
-        { "node": "FilterCriticalEmail", "type": "main", "index": 0 }
-      ]]
+      "main": [
+        [
+          {
+            "node": "BuildSlackAlert",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "FilterCriticalEmail",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
-    "BuildSlackAlert": { "main": [[{ "node": "SendSlackNotification", "type": "main", "index": 0 }]] },
-    "SendSlackNotification": { "main": [[{ "node": "ShouldSaveThreadTs", "type": "main", "index": 0 }]] },
-    "ShouldSaveThreadTs": { "main": [[{ "node": "SaveSlackThreadTs", "type": "main", "index": 0 }]] },
-    "FilterCriticalEmail": { "main": [[{ "node": "BuildEmailDigest", "type": "main", "index": 0 }]] },
-    "BuildEmailDigest": { "main": [[{ "node": "SendEmailDigest", "type": "main", "index": 0 }]] },
-    "FilterRunAI": { "main": [[{ "node": "AILoop", "type": "main", "index": 0 }]] },
+    "BuildSlackAlert": {
+      "main": [
+        [
+          {
+            "node": "SendSlackNotification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SendSlackNotification": {
+      "main": [
+        [
+          {
+            "node": "ShouldSaveThreadTs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "ShouldSaveThreadTs": {
+      "main": [
+        [
+          {
+            "node": "SaveSlackThreadTs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "FilterCriticalEmail": {
+      "main": [
+        [
+          {
+            "node": "BuildEmailDigest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "BuildEmailDigest": {
+      "main": [
+        [
+          {
+            "node": "SendEmailDigest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "FilterRunAI": {
+      "main": [
+        [
+          {
+            "node": "AILoop",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
     "AILoop": {
       "main": [
         [],
-        [{ "node": "RouteAIContext", "type": "main", "index": 0 }]
+        [
+          {
+            "node": "RouteAIContext",
+            "type": "main",
+            "index": 0
+          }
+        ]
       ]
     },
     "RouteAIContext": {
       "main": [
-        [{ "node": "FetchAgentLogs", "type": "main", "index": 0 }],
-        [{ "node": "BuildHTTPContext", "type": "main", "index": 0 }]
+        [
+          {
+            "node": "FetchAgentLogs",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "BuildHTTPContext",
+            "type": "main",
+            "index": 0
+          }
+        ]
       ]
     },
-    "FetchAgentLogs": { "main": [[{ "node": "BuildPromptAndSignature", "type": "main", "index": 0 }]] },
-    "BuildHTTPContext": { "main": [[{ "node": "BuildPromptAndSignature", "type": "main", "index": 0 }]] },
-    "BuildPromptAndSignature": { "main": [[{ "node": "LookupAICache", "type": "main", "index": 0 }]] },
-    "LookupAICache": { "main": [[{ "node": "IsAICacheHit", "type": "main", "index": 0 }]] },
+    "FetchAgentLogs": {
+      "main": [
+        [
+          {
+            "node": "BuildPromptAndSignature",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "BuildHTTPContext": {
+      "main": [
+        [
+          {
+            "node": "BuildPromptAndSignature",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "BuildPromptAndSignature": {
+      "main": [
+        [
+          {
+            "node": "LookupAICache",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "LookupAICache": {
+      "main": [
+        [
+          {
+            "node": "IsAICacheHit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
     "IsAICacheHit": {
       "main": [
-        [{ "node": "FormatCachedReply", "type": "main", "index": 0 }],
-        [{ "node": "AskOllamaRCA", "type": "main", "index": 0 }]
+        [
+          {
+            "node": "FormatCachedReply",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "AskOllamaRCA",
+            "type": "main",
+            "index": 0
+          }
+        ]
       ]
     },
-    "FormatCachedReply": { "main": [[{ "node": "SaveAIAnalysisToLog", "type": "main", "index": 0 }]] },
-    "AskOllamaRCA": { "main": [[{ "node": "ParseAndPrepareCache", "type": "main", "index": 0 }]] },
-    "ParseAndPrepareCache": { "main": [[{ "node": "SaveAICache", "type": "main", "index": 0 }]] },
-    "SaveAICache": { "main": [[{ "node": "EmitFreshAIReply", "type": "main", "index": 0 }]] },
-    "EmitFreshAIReply": { "main": [[{ "node": "SaveAIAnalysisToLog", "type": "main", "index": 0 }]] },
-    "SaveAIAnalysisToLog": { "main": [[{ "node": "GetServiceThread", "type": "main", "index": 0 }]] },
-    "GetServiceThread": { "main": [[{ "node": "PostAIAnalysisToSlack", "type": "main", "index": 0 }]] },
-    "PostAIAnalysisToSlack": { "main": [[{ "node": "AILoop", "type": "main", "index": 0 }]] }
+    "FormatCachedReply": {
+      "main": [
+        [
+          {
+            "node": "SaveAIAnalysisToLog",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AskOllamaRCA": {
+      "main": [
+        [
+          {
+            "node": "ParseAndPrepareCache",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "ParseAndPrepareCache": {
+      "main": [
+        [
+          {
+            "node": "ShouldCacheAI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "ShouldCacheAI": {
+      "main": [
+        [
+          {
+            "node": "SaveAICache",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "EmitFreshAIReply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SaveAICache": {
+      "main": [
+        [
+          {
+            "node": "EmitFreshAIReply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "EmitFreshAIReply": {
+      "main": [
+        [
+          {
+            "node": "SaveAIAnalysisToLog",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SaveAIAnalysisToLog": {
+      "main": [
+        [
+          {
+            "node": "GetServiceThread",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GetServiceThread": {
+      "main": [
+        [
+          {
+            "node": "PostAIAnalysisToSlack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "PostAIAnalysisToSlack": {
+      "main": [
+        [
+          {
+            "node": "AILoop",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
   },
   "active": false,
-  "settings": { "executionOrder": "v1", "binaryMode": "separate" },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "82f4d2ff-8801-48eb-bc1f-e44dda4a9c1f",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "ad7d168f878bc83ff6ec9521447e1668f27fef412cb6a0fda778ef722dbb29d6"
+  },
   "nodeGroups": [],
-  "tags": [{ "name": "anagtia" }, { "name": "v3.1.0" }]
+  "id": "sgn1z9h68djx9kZE",
+  "tags": [
+    {
+      "updatedAt": "2026-12-18T10:09:29.628Z",
+      "createdAt": "2026-12-18T10:09:29.628Z",
+      "id": "TepbLGltcR3ZX24q",
+      "name": "anagtia"
+    },
+    {
+      "updatedAt": "2026-12-21T11:01:12.209Z",
+      "createdAt": "2026-12-21T11:01:12.209Z",
+      "id": "jrOyAcDOlXRPQnfk",
+      "name": "v3.1.0"
+    }
+  ]
 }
