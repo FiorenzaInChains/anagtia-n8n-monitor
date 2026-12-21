@@ -3,7 +3,7 @@
 **Anagtia** is an open-source, multi-protocol monitoring and incident management framework built on **n8n**. It evolves across three progressive architectures:
 * **V1.1:** Zero-dependency Proof of Concept (`HTTP` + Mock `SSH`).
 * **V2.0:** Stateful incident & SLA monitor backed by **Google Sheets**, **Slack**, and **Email**.
-* **V3.1:** Production-grade monitor backed by **PostgreSQL** (with TTL lease locking and atomic `UPDATE ... RETURNING` transitions), a lightweight **multi-host Python agent**, recovery hysteresis, unified Slack threading, and cached non-blocking **Ollama AI** root-cause analysis.
+* **V3.1:** Production-grade monitor backed by **PostgreSQL** (with TTL lease locking and atomic stored functions), a lightweight **multi-host Python agent**, recovery hysteresis, unified Slack threading, and cached non-blocking **Ollama AI** root-cause analysis.
 
 > **Official n8n Community Templates:** [Import Anagtia V2 (Google Sheets)](https://n8n.io/workflows/23494-monitor-http-and-ssh-services-with-retry-logic-and-email-digests/) · [Import Anagtia V3 (PostgreSQL + Local AI)](https://n8n.io/workflows/25534-monitor-incidents-and-send-alerts-with-postgresql-slack-and-ollama/)
 
@@ -22,7 +22,7 @@
 | **Service Inventory** | Hardcoded in `ListProgram` | Google Sheet (`Services` tab) | PostgreSQL (`anagtia.services`) |
 | **Checks Supported** | HTTP + Mock SSH | HTTP (`expected_text` + latency) + native SSH | HTTP (`expected_text` + `error.code`) + Multi-Host Agent (`/health`) |
 | **Anti-Flapping & Locking** | Collective 60s wait | Collective 60s wait (`down` only) | Collective 60s wait + `first_failed_at` + **recovery hysteresis** + TTL lease lock |
-| **State & SLA History** | Stateless | Stateful (`Services` + `Incident_Log`) | Atomic SQL (`UPDATE ... RETURNING`) + time-series `check_metrics` + AI logs |
+| **State & SLA History** | Stateless | Stateful (`Services` + `Incident_Log`) | Atomic stored functions (`record_service_check`) + `check_metrics` + AI logs |
 | **Alert Channels** | Team HTML Email Digest | Real-time Slack + Critical Email Digest | Unified **Slack `thread_ts`** (open/AI/reminder/recovery) + Critical Email |
 | **AI Diagnostics** | None | None | Async **Ollama (`llama3.2:3b`)** + **7-day `ai_cache`** + secret redaction |
 
@@ -31,7 +31,7 @@
 ## 🚀 How Anagtia V3.1 Works
 
 1. **Execution Lease Lock & Inventory (`Every5MinCheck` → `AcquireExecutionLock` → `LoadServicesFromPG`):**
-   Runs every 5 minutes (`0 */5 * * * *`). Acquires a 4-minute TTL lease in `anagtia.execution_locks` so overlapping runs exit cleanly (`LockBusySkipped`), then loads active targets from `anagtia.services`.
+   Runs every 5 minutes (`0 */5 * * * *`). Calls `anagtia.acquire_lock(...)` to reserve a 4-minute TTL lease in `anagtia.execution_locks` so overlapping runs exit cleanly (`LockBusySkipped`), then loads active targets from `anagtia.services`.
 2. **Dual-Protocol Check (`ServiceLoop` → `PrepCheckTimer` → `RouteCheckType` → `RecordCheckResult`):**
    - **HTTP (`CheckHTTP`):** Captures full status codes (`neverError: true`), optional `expected_text` body matching, `error.code` + `error.message`, and latency in ms.
    - **Multi-Host Agent (`CheckAgent`):** Calls `agent.py` over HTTP with Bearer token Header Auth, overcoming n8n's single-host static SSH credential limit.
@@ -39,16 +39,16 @@
 3. **Collective 60s Anti-Flap Retry (`FilterNeedsRetry` → `Wait60Sec` → `RetryLoop` → `MergeAllResults`):**
    Healthy and `degraded` targets skip via `SkipRetry`; only `down` targets share a single 60-second collective pause before re-verification.
 4. **Atomic State Engine & Lock Release (`AtomicUpdateServiceState` → `DeriveActionFlags` → `ReleaseExecutionLock`):**
-   Executes a single atomic PostgreSQL `UPDATE ... FOR UPDATE ... RETURNING` to update streaks and hysteresis directly in the database without read-modify-write races:
+   Calls the atomic PostgreSQL stored function `anagtia.record_service_check(...)` (keeping row-level `FOR UPDATE` locking and transactional logic cleanly inside the database) to eliminate read-modify-write races:
    - `incident_opened` (`UP/DEGRADED → DOWN`): Opens incident, logs event, triggers immediate alert + async AI branch.
    - `suppressed_cooldown` / `incident_reminder` (`DOWN → DOWN`): Suppresses duplicates until `cooldown_minutes` elapses.
    - `recovering_pending` / `incident_resolved` (`DOWN → UP`): Requires `recovery_threshold` consecutive healthy checks before resolving and computing exact `downtime_minutes`.
    - `latency_degraded` (`UP → DEGRADED`): Warns on slow responses without triggering a `down` retry cycle.
-   - Releases the execution lease lock and persists time-series metrics (`SaveCheckMetric`) and SLA transitions (`AppendIncidentLog`).
+   - Releases the lease via `anagtia.release_lock(...)` and persists time-series metrics (`SaveCheckMetric`) and SLA transitions (`AppendIncidentLog`).
 5. **Unified Slack Threading & Cached Non-Blocking Ollama AI (`FilterNotify` & `FilterRunAI`):**
    - Alerts dispatch immediately (AI latency never blocks incident notifications).
-   - `SaveSlackThreadTs` stores Slack's `ts` on `incident_opened` so reminders, recoveries, and AI diagnostics all reply inside the **same Slack thread**.
-   - On `incident_opened`, `AILoop` fetches sanitized agent `/logs` (or HTTP error excerpts), redacts tokens/passwords/emails (`BuildPromptAndSignature`), computes a normalized `error_signature`, and checks **`anagtia.ai_cache`** (7-day TTL). **Cache HIT** reuses the stored analysis immediately (`hit_count + 1`); **Cache MISS** queries local **Ollama (`llama3.2:3b`)** with a 30s timeout, caches valid diagnoses, updates `incident_log.ai_analysis`, and replies in Slack.
+   - `SaveSlackThreadTs` stores Slack's `ts` on `incident_opened` so reminders, recoveries, and AI diagnostics all reply inside the **same Slack thread** (`replyValues.thread_ts`).
+   - On `incident_opened`, `AILoop` fetches sanitized agent `/logs` (or HTTP error excerpts), redacts tokens/passwords/emails (`BuildPromptAndSignature`), computes a normalized `error_signature`, and calls `anagtia.lookup_ai_cache(...)` (7-day TTL). **Cache HIT** reuses the stored diagnosis immediately (`hit_count + 1`); **Cache MISS** queries local **Ollama (`llama3.2:3b`)** with a 30s timeout, caches valid responses (`ShouldCacheAI` → `anagtia.save_ai_cache(...)`), updates `incident_log` via `anagtia.save_ai_analysis(...)`, and replies in Slack.
 
 ---
 
@@ -68,7 +68,7 @@ A complete local/VPS stack is included in [`v3-stack/`](v3-stack):
    docker compose up -d --build
    docker compose exec ollama ollama pull llama3.2:3b
    ```
-   `init.sql` automatically creates the full V3.1 `anagtia` schema (`services`, `incident_log`, `check_metrics`, `execution_locks`, `ai_cache`) and seeds 4 demo targets (`Company Website`, `Management API` HTTP 500, healthy `postgresql` agent, and failing `payments-worker` agent).
+   `init.sql` automatically creates the full V3.1 `anagtia` schema (5 tables: `services`, `incident_log`, `check_metrics`, `execution_locks`, `ai_cache` + 6 atomic stored functions) and seeds 4 demo targets (`Company Website`, `Management API` HTTP 500, healthy `postgresql` agent, and failing `payments-worker` agent).
    *(Upgrading an existing V3.0 database? Run `v3-stack/migrations_v3_1.sql` once against Postgres).*
 
 3. **Import & configure in n8n (`http://localhost:5678`):**
@@ -120,8 +120,8 @@ anagtia-n8n-monitor/
 ├── v3-stack/
 │   ├── .env.v3.example                  # Sample environment variables for V3
 │   ├── docker-compose.yml               # PostgreSQL + n8n + Ollama + Python Agent
-│   ├── init.sql                         # Full V3.1 PostgreSQL schema & seed targets
-│   ├── migrations_v3_1.sql              # Incremental migration for V3.0 -> V3.1
+│   ├── init.sql                         # Full V3.1 PostgreSQL schema, functions & seed data
+│   ├── migrations_v3_1.sql              # Incremental migration & functions for V3.0 -> V3.1
 │   └── agent/
 │       ├── Dockerfile                   # Non-root Python 3.12 Alpine container
 │       └── agent.py                     # Zero-dependency HTTP health & log agent
