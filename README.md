@@ -3,7 +3,7 @@
 **Anagtia** is an open-source, multi-protocol monitoring and incident management framework built on **n8n**. It evolves across three progressive architectures:
 * **V1.1:** Zero-dependency Proof of Concept (`HTTP` + Mock `SSH`).
 * **V2.0:** Stateful incident & SLA monitor backed by **Google Sheets**, **Slack**, and **Email**.
-* **V3.1:** Production-grade monitor backed by **PostgreSQL** (with TTL lease locking and atomic stored functions), a lightweight **multi-host Python agent**, recovery hysteresis, unified Slack threading, and cached non-blocking **Ollama AI** root-cause analysis.
+* **V3.2:** Production-grade monitor backed by **PostgreSQL** (TTL lease locking and atomic stored functions), a hardened multi-threaded **Python agent**, recovery hysteresis, unified Slack threading, cached non-blocking **Ollama AI** root-cause analysis, and an auto-provisioned **Grafana** dashboard.
 
 > **Official n8n Community Templates:** [Import Anagtia V2 (Google Sheets)](https://n8n.io/workflows/23494-monitor-http-and-ssh-services-with-retry-logic-and-email-digests/) · [Import Anagtia V3 (PostgreSQL + Local AI)](https://n8n.io/workflows/25534-monitor-incidents-and-send-alerts-with-postgresql-slack-and-ollama/)
 
@@ -14,27 +14,31 @@
 
 ## 📦 Versions: Which one should you use?
 
-| Feature | **V1.1 (PoC)** | **V2.0 (Sheets Edition)** | **V3.1 (PostgreSQL + Local AI)** |
+* **Just want to test the core routing & retry logic in 1 minute (zero setup)?** → Use **V1.1 (PoC)**.
+* **Small team without Docker/Postgres looking for easy spreadsheet management?** → Use **V2.0 (Sheets Edition)**.
+* **Production team needing PostgreSQL SLA metrics, multi-host Linux checks, local AI diagnostics, and Grafana?** → Use **V3.2 (Docker Stack)**.
+
+| Feature | **V1.1 (PoC)** | **V2.0 (Sheets Edition)** | **V3.2 (PostgreSQL + AI + Grafana)** |
 | :--- | :--- | :--- | :--- |
 | **Workflow File** | [`anagtia_v1.1_workflow.json`](workflows/anagtia_v1.1_workflow.json) | [`anagtia_v2_workflow.json`](workflows/anagtia_v2_workflow.json) | [`anagtia_v3_workflow.json`](workflows/anagtia_v3_workflow.json) |
 | **n8n Template** | *GitHub only (PoC)* | [Import V2 on n8n](https://n8n.io/workflows/23494-monitor-http-and-ssh-services-with-retry-logic-and-email-digests/) | [Import V3 on n8n](https://n8n.io/workflows/25534-monitor-incidents-and-send-alerts-with-postgresql-slack-and-ollama/) |
-| **Dependencies** | None (out-of-the-box) | Google Sheets + Slack + SMTP (+ SSH) | Docker (`Postgres` + `Ollama` + `Python Agent`) + Slack/SMTP |
+| **Dependencies** | None (out-of-the-box) | Google Sheets + Slack + SMTP (+ SSH) | Docker (`Postgres` + `Ollama` + `Agent` + `Grafana`) + Slack/SMTP |
 | **Service Inventory** | Hardcoded in `ListProgram` | Google Sheet (`Services` tab) | PostgreSQL (`anagtia.services`) |
-| **Checks Supported** | HTTP + Mock SSH | HTTP (`expected_text` + latency) + native SSH | HTTP (`expected_text` + `error.code`) + Multi-Host Agent (`/health`) |
+| **Checks Supported** | HTTP + Mock SSH | HTTP (`expected_text` + latency) + native SSH | HTTP (`expected_text` + `error.code`) + Multi-Host Threaded Agent (`/health`) |
 | **Anti-Flapping & Locking** | Collective 60s wait | Collective 60s wait (`down` only) | Collective 60s wait + `first_failed_at` + **recovery hysteresis** + TTL lease lock |
 | **State & SLA History** | Stateless | Stateful (`Services` + `Incident_Log`) | Atomic stored functions (`record_service_check`) + `check_metrics` + AI logs |
 | **Alert Channels** | Team HTML Email Digest | Real-time Slack + Critical Email Digest | Unified **Slack `thread_ts`** (open/AI/reminder/recovery) + Critical Email |
-| **AI Diagnostics** | None | None | Async **Ollama (`llama3.2:3b`)** + **7-day `ai_cache`** + secret redaction |
+| **AI & Observability** | None | None | Async **Ollama (`llama3.2:3b`)** + **7-day `ai_cache`** + **Grafana Dashboard** |
 
 ---
 
-## 🚀 How Anagtia V3.1 Works
+## 🚀 How Anagtia V3.2 Works
 
 1. **Execution Lease Lock & Inventory (`Every5MinCheck` → `AcquireExecutionLock` → `LoadServicesFromPG`):**
    Runs every 5 minutes (`0 */5 * * * *`). Calls `anagtia.acquire_lock(...)` to reserve a 4-minute TTL lease in `anagtia.execution_locks` so overlapping runs exit cleanly (`LockBusySkipped`), then loads active targets from `anagtia.services`.
 2. **Dual-Protocol Check (`ServiceLoop` → `PrepCheckTimer` → `RouteCheckType` → `RecordCheckResult`):**
    - **HTTP (`CheckHTTP`):** Captures full status codes (`neverError: true`), optional `expected_text` body matching, `error.code` + `error.message`, and latency in ms.
-   - **Multi-Host Agent (`CheckAgent`):** Calls `agent.py` over HTTP with Bearer token Header Auth, overcoming n8n's single-host static SSH credential limit.
+   - **Multi-Host Threaded Agent (`CheckAgent`):** Calls `agent.py` (`ThreadingHTTPServer`) over HTTP with Bearer token Header Auth, overcoming n8n's single-host static SSH credential limit.
    - Records `first_failed_at` **before** the 60s wait so SLA downtime calculations remain exact.
 3. **Collective 60s Anti-Flap Retry (`FilterNeedsRetry` → `Wait60Sec` → `RetryLoop` → `MergeAllResults`):**
    Healthy and `degraded` targets skip via `SkipRetry`; only `down` targets share a single 60-second collective pause before re-verification.
@@ -52,7 +56,7 @@
 
 ---
 
-## 🐳 Quick Start (V3.1 Docker Stack)
+## 🐳 Quick Start (V3.2 Docker Stack)
 
 A complete local/VPS stack is included in [`v3-stack/`](v3-stack):
 
@@ -61,21 +65,24 @@ A complete local/VPS stack is included in [`v3-stack/`](v3-stack):
    cd v3-stack
    cp .env.v3.example .env
    ```
-   Edit `.env` with a random `N8N_ENCRYPTION_KEY`, `POSTGRES_PASSWORD`, and `ANAGTIA_AGENT_TOKEN`.
+   Edit `.env` with a random `N8N_ENCRYPTION_KEY`, `POSTGRES_PASSWORD`, `ANAGTIA_AGENT_TOKEN`, and Grafana credentials (`GRAFANA_ADMIN_PASSWORD`, `GRAFANA_DB_PASSWORD`).
 
-2. **Start PostgreSQL, n8n, Ollama, and the demo Python Agent:**
+2. **Start PostgreSQL, n8n, Ollama, Python Agent, and Grafana:**
    ```bash
    docker compose up -d --build
    docker compose exec ollama ollama pull llama3.2:3b
    ```
-   `init.sql` automatically creates the full V3.1 `anagtia` schema (5 tables: `services`, `incident_log`, `check_metrics`, `execution_locks`, `ai_cache` + 6 atomic stored functions) and seeds 4 demo targets (`Company Website`, `Management API` HTTP 500, healthy `postgresql` agent, and failing `payments-worker` agent).
-   *(Upgrading an existing V3.0 database? Run `v3-stack/migrations_v3_1.sql` once against Postgres).*
+   `init.sql` automatically creates the full `anagtia` schema (5 tables: `services`, `incident_log`, `check_metrics`, `execution_locks`, `ai_cache`, 6 atomic stored functions, and the read-only `anagtia_reader` role) and seeds 4 demo targets (`Company Website`, `Management API` HTTP 500, healthy `postgresql` agent, and failing `payments-worker` agent).
+   *(Upgrading an existing V3.0 database? Run `v3-stack/migrations_v3_1.sql` and `v3-stack/migrations_grafana_reader.sql` once against Postgres).*
 
 3. **Import & configure in n8n (`http://localhost:5678`):**
    - Import [`workflows/anagtia_v3_workflow.json`](workflows/anagtia_v3_workflow.json) (or from the [official n8n V3 template](https://n8n.io/workflows/25534-monitor-incidents-and-send-alerts-with-postgresql-slack-and-ollama/)).
    - Create one **PostgreSQL** credential (`host: postgres`, `db: n8n`, `user: n8n`, `port: 5432`) and assign it to the Postgres nodes.
    - Create one **Header Auth** credential (`Name: Authorization`, `Value: Bearer <ANAGTIA_AGENT_TOKEN>`) and assign it to `CheckAgent`, `CheckAgentRetry`, and `FetchAgentLogs`.
    - Connect **Slack** and **SMTP** credentials (or deactivate those 3 notification nodes temporarily for local AI/DB testing).
+
+4. **Open Grafana (`http://localhost:3000`):**
+   Log in with `GRAFANA_ADMIN_USER` / `GRAFANA_ADMIN_PASSWORD` from `.env`—the `Anagtia V3.1 — Service & AI Observability` dashboard opens automatically as the home screen.
 
 ---
 
@@ -94,19 +101,17 @@ Ready-to-import CSV templates are provided in `docs/`:
 
 ## ☁️ Cloud Deployment & Architecture Docs
 * **Cloud & Hardening Guide:** See [Cloud Deployment Guide](docs/CLOUD_DEPLOYMENT.md) for Docker, PaaS persistence (`PostgreSQL` + `N8N_ENCRYPTION_KEY`), VPN setup, and least-privilege security.
-* **Architecture & Trade-offs:** See [Architecture & Design Decisions](docs/DESIGN_DECISIONS.md) for the rationale behind V1 → V2 → V3.1.
+* **Architecture & Trade-offs:** See [Architecture & Design Decisions](docs/DESIGN_DECISIONS.md) for the rationale behind V1 → V2 → V3.2.
 * **Company Implementation Playbook:** See [Company Implementation Guide](docs/IMPLEMENTATION_GUIDE.md) for VPN topology, Linux `systemd` agent setup, Slack bot scopes, and Dead Man's Switch monitoring.
 
 ## 📊 Observability Dashboard (Grafana)
-Anagtia V3.1 ships with an auto-provisioned **Grafana** dashboard (*Dashboard as Code* via `v3-stack/grafana/provisioning/`), backed by a dedicated **read-only** PostgreSQL role (`anagtia_reader`, `SELECT`-only access):
+Anagtia V3.2 ships with an auto-provisioned **Grafana** dashboard (*Dashboard as Code* via `v3-stack/grafana/provisioning/`), backed by a dedicated **read-only** PostgreSQL role (`anagtia_reader`, `SELECT`-only access):
 * **Live KPIs & Team Filter:** Dynamic `Team` dropdown (`All`, `backend`, `dba`, `web-ops`) filtering all 9 panels.
 * **Telemetry & SLA:** Live service status, 24h uptime %, smooth latency time-series, and 7-day downtime per service.
 * **AI Insights:** Recent incident log with **Ollama RCA** output and **`anagtia.ai_cache`** hit tracking.
 
-Open **`http://localhost:3000`** after `docker compose up -d` using `GRAFANA_ADMIN_USER` / `GRAFANA_ADMIN_PASSWORD` from `.env`.
-
 ## 🔮 Future Improvements
-- **Controlled Auto-Remediation:** Trigger safe runbooks (e.g., container/service restart with max-retry caps) via signed agent endpoints.
+- **Controlled Auto-Remediation (V4):** Trigger safe runbooks (e.g., container/service restart with Circuit Breaker caps and multi-channel Slack/Teams/Discord/Email dispatching) via HMAC-signed agent endpoints.
 
 ## 📁 Repository Structure
 
@@ -121,14 +126,14 @@ anagtia-n8n-monitor/
 ├── service_v3.png                       # V3.1 workflow screenshot
 ├── docs/
 │   ├── CLOUD_DEPLOYMENT.md              # Docker, PaaS, Kubernetes & hardening guide
-│   ├── DESIGN_DECISIONS.md              # Architecture & V1 -> V2 -> V3.1 trade-offs
+│   ├── DESIGN_DECISIONS.md              # Architecture & V1 -> V2 -> V3.2 trade-offs
 │   ├── IMPLEMENTATION_GUIDE.md          # Step-by-step company rollout & systemd setup
 │   ├── incident_log_template.csv        # V2 Google Sheets template (Incident_Log)
 │   └── services_template.csv            # V2 Google Sheets template (Services)
 ├── v3-stack/
-│   ├── .env.v3.example                  # Sample environment variables for V3 + Grafana
+│   ├── .env.v3.example                  # Sample environment variables for V3.2 + Grafana
 │   ├── docker-compose.yml               # PostgreSQL + n8n + Ollama + Python Agent + Grafana
-│   ├── init.sql                         # Full V3.1 PostgreSQL schema, functions, seed & reader role
+│   ├── init.sql                         # Full PostgreSQL schema, functions, seed & reader role
 │   ├── migrations_v3_1.sql              # Incremental migration & functions for V3.0 -> V3.1
 │   ├── migrations_grafana_reader.sql    # Read-only PostgreSQL role (anagtia_reader) for Grafana
 │   ├── agent/

@@ -1,6 +1,6 @@
 # 🐍 Anagtia - Architecture & Design Decisions
 
-This document explains the architectural choices, trade-offs, and evolution of **Anagtia** across its iterations: stateless PoC (**V1.1**), Google Sheets stateful monitor (**V2.0**), and PostgreSQL + local AI incident platform (**V3.0 → V3.1**).
+This document explains the architectural choices, trade-offs, and evolution of **Anagtia** across its iterations: stateless PoC (**V1.1**), Google Sheets stateful monitor (**V2.0**), and PostgreSQL + local AI + Grafana observability platform (**V3.0 → V3.2**).
 
 ## 1. Core Architectural Philosophy
 * **Orchestration over Silos:** Embedding monitoring inside n8n allows health checks to connect directly to ticketing, chatops, and automated remediation without maintaining standalone custom scripts.
@@ -13,12 +13,12 @@ Moving from V1 to V2 introduced state persistence and multi-channel escalation:
 * **State Machine (`EvaluateIncidentState`):** Distinguishes `incident_opened`, `suppressed_cooldown` / `incident_reminder`, `incident_resolved` (calculating `downtime_minutes`), and `latency_degraded`.
 * **Severity Escalation:** Routes all state changes to Slack in real-time while reserving HTML Email Digests strictly for `critical` events.
 
-## 3. V3 Evolution: PostgreSQL, Multi-Host Agent & Non-Blocking AI
+## 3. V3 Evolution: PostgreSQL, Multi-Host Agent, AI & Observability
 V3 addresses the production scaling and architectural bottlenecks identified in V2 (including community code-review feedback on read-modify-write races, recovery flapping, and Slack thread noise):
 
 ### A. PostgreSQL Dedicated Schema (`anagtia.*`)
 * **Eliminating Sheets API Limits:** Moving state to `anagtia.services` (with parameterized queries `$1, $2...`) removes Google Sheets rate limits and read-after-write lag, enabling 5-minute or 1-minute intervals.
-* **Time-Series Metrics (`anagtia.check_metrics`):** Persisting every check's status, HTTP code, and latency enables downstream SLA/MTTR dashboards (Grafana/Metabase) without bloating the operational `services` table.
+* **Time-Series Metrics (`anagtia.check_metrics`):** Persisting every check's status, HTTP code, and latency enables downstream SLA/MTTR dashboards (Grafana) without bloating the operational `services` table.
 
 ### B. Multi-Host Python HTTP Agent (`v3-stack/agent/agent.py`)
 * **Why an HTTP Agent instead of n8n's native SSH node?** n8n's native SSH node binds to one static host credential per node, preventing a single loop from dynamically querying 50+ distinct Linux servers.
@@ -42,10 +42,14 @@ V3 addresses the production scaling and architectural bottlenecks identified in 
 
 ### F. V3.1 Concurrency Hardening & AI Diagnosis Caching
 Based on community peer review after V3.0, V3.1 closes two remaining production edge cases:
-1. **Database Lease Lock (`anagtia.execution_locks`) instead of Session Advisory Locks:** Because n8n nodes may draw different TCP connections from the PostgreSQL pool, session-scoped `pg_try_advisory_lock` calls risk leaking locks across nodes. A row-level lease with a 4-minute TTL (`UPDATE ... WHERE locked_until < NOW() RETURNING`) safely guards against overlapping ticks and self-recovers if a run terminates mid-flight.
-2. **Atomic State Transitions (`UPDATE ... FOR UPDATE ... RETURNING`):** Computing failure/recovery streaks directly inside PostgreSQL (`AtomicUpdateServiceState`) eliminates the read-modify-write race window between reading state and updating counters in JavaScript.
-3. **Finding-Kind AI Cache (`anagtia.ai_cache`):** Normalizing errors into signatures (`service_id::type::status_code::normalized_error`) lets V3.1 reuse valid Ollama diagnoses for repeat failure kinds over a 7-day TTL (`hit_count + 1`), reducing redundant local LLM inference while never caching fallback or timeout errors.
+1. **Database Lease Lock (`anagtia.execution_locks`) instead of Session Advisory Locks:** Because n8n nodes may draw different TCP connections from the PostgreSQL pool, session-scoped `pg_try_advisory_lock` calls risk leaking locks across nodes. A row-level lease with a 4-minute TTL (`anagtia.acquire_lock` / `anagtia.release_lock`) safely guards against overlapping ticks and self-recovers if a run terminates mid-flight.
+2. **Atomic State Transitions (`anagtia.record_service_check`):** Computing failure/recovery streaks directly inside PostgreSQL (`SELECT ... FOR UPDATE`) eliminates the read-modify-write race window between reading state and updating counters in JavaScript.
+3. **Finding-Kind AI Cache (`anagtia.ai_cache`):** Normalizing errors into signatures (`service_id::type::status_code::normalized_error`) lets V3.1 reuse valid Ollama diagnoses for repeat failure kinds over a 7-day TTL (`hit_count + 1`), reducing redundant local LLM inference while never caching fallback or timeout errors (`ShouldCacheAI`).
 4. **Database Stored Functions:** Encapsulating the lock, state-transition, and cache logic inside PostgreSQL functions (`anagtia.*`) keeps n8n nodes to single-line parameterized calls and prevents WAF false positives during template uploads.
+
+### G. V3.2 Agent Hardening & Read-Only Grafana Observability
+1. **Concurrent & Resilient Host Agent (`v3-stack/agent/agent.py`):** Switched from single-threaded `HTTPServer` to `ThreadingHTTPServer` so slow `/logs` queries never block parallel `/health` checks, added strict `400` validation for invalid `?lines=` values, handled `subprocess.TimeoutExpired` / `FileNotFoundError` / non-zero `journalctl` exit codes cleanly (forwarding real `stderr` to Ollama), and enforced a fail-fast startup guard rejecting the default token in `systemd` mode.
+2. **Dashboard as Code (`Grafana` + `anagtia_reader`):** Auto-provisioned a 9-panel NOC dashboard (`anagtia_v3_overview.json`) with a dynamic `Team` variable, smooth latency curves, SLA downtime gauges, and AI cache metrics, backed by a dedicated read-only PostgreSQL role (`SELECT`-only on `anagtia.*`) so visualization tools can never mutate monitoring state.
 
 ## 4. Known Architectural Boundaries
 * **Agent Transport Security:** When deploying `agent.py` across remote servers, always place it behind a private mesh VPN (WireGuard/Tailscale) or a TLS reverse proxy (Caddy/Nginx) rather than exposing plain HTTP externally.
