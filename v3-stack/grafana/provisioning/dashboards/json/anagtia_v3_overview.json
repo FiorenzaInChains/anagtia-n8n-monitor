@@ -1,0 +1,345 @@
+{
+  "uid": "anagtia-v3-overview",
+  "title": "Anagtia V3.1 — Service & AI Observability",
+  "tags": ["anagtia", "monitoring", "postgresql", "ollama"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 4,
+  "refresh": "30s",
+  "editable": true,
+  "graphTooltip": 1,
+  "style": "dark",
+  "time": {
+    "from": "now-24h",
+    "to": "now"
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "team",
+        "type": "query",
+        "label": "Team",
+        "datasource": { "type": "postgres", "uid": "anagtia-pg" },
+        "query": "SELECT DISTINCT owner_team FROM anagtia.services WHERE enabled = TRUE ORDER BY owner_team;",
+        "refresh": 1,
+        "includeAll": true,
+        "multi": true,
+        "current": { "selected": true, "text": ["All"], "value": ["$__all"] },
+        "options": []
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Services UP",
+      "gridPos": { "h": 4, "w": 6, "x": 0, "y": 0 },
+      "datasource": { "type": "postgres", "uid": "anagtia-pg" },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT COUNT(*)::int AS value FROM anagtia.services WHERE enabled = TRUE AND last_status = 'up' AND owner_team IN (${team:sqlstring});"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "#10B981", "value": null }] },
+          "unit": "none"
+        },
+        "overrides": []
+      },
+      "options": { "colorMode": "value", "graphMode": "none", "textMode": "value", "justifyMode": "center" }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Services DOWN",
+      "gridPos": { "h": 4, "w": 6, "x": 6, "y": 0 },
+      "datasource": { "type": "postgres", "uid": "anagtia-pg" },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT COUNT(*)::int AS value FROM anagtia.services WHERE enabled = TRUE AND last_status = 'down' AND owner_team IN (${team:sqlstring});"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "#10B981", "value": null },
+              { "color": "#EF4444", "value": 1 }
+            ]
+          },
+          "unit": "none"
+        },
+        "overrides": []
+      },
+      "options": { "colorMode": "value", "graphMode": "none", "textMode": "value", "justifyMode": "center" }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Uptime (24h)",
+      "gridPos": { "h": 4, "w": 6, "x": 12, "y": 0 },
+      "datasource": { "type": "postgres", "uid": "anagtia-pg" },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT COALESCE(ROUND(100.0 * COUNT(*) FILTER (WHERE m.status IN ('up', 'degraded')) / NULLIF(COUNT(*), 0), 2), 100)::float AS value FROM anagtia.check_metrics m JOIN anagtia.services s ON s.service_id = m.service_id WHERE m.checked_at >= NOW() - INTERVAL '24 hours' AND s.owner_team IN (${team:sqlstring});"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 2,
+          "color": { "mode": "thresholds" },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "#EF4444", "value": null },
+              { "color": "#F59E0B", "value": 95 },
+              { "color": "#10B981", "value": 99 }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": { "colorMode": "value", "graphMode": "none", "textMode": "value", "justifyMode": "center" }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "AI Cache Hits Saved",
+      "gridPos": { "h": 4, "w": 6, "x": 18, "y": 0 },
+      "datasource": { "type": "postgres", "uid": "anagtia-pg" },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT COALESCE(SUM(GREATEST(c.hit_count - 1, 0)), 0)::int AS value FROM anagtia.ai_cache c JOIN anagtia.services s ON s.service_id = c.service_id WHERE s.owner_team IN (${team:sqlstring});"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "#14B8A6", "value": null }] },
+          "unit": "none"
+        },
+        "overrides": []
+      },
+      "options": { "colorMode": "value", "graphMode": "none", "textMode": "value", "justifyMode": "center" }
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Service Latency Over Time (ms)",
+      "gridPos": { "h": 8, "w": 15, "x": 0, "y": 4 },
+      "datasource": { "type": "postgres", "uid": "anagtia-pg" },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "time_series",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT m.checked_at AS \"time\", s.program_name AS \"metric\", m.latency_ms AS \"value\" FROM anagtia.check_metrics m JOIN anagtia.services s ON s.service_id = m.service_id WHERE $__timeFilter(m.checked_at) AND m.latency_ms IS NOT NULL AND s.owner_team IN (${team:sqlstring}) ORDER BY m.checked_at;"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "color": { "mode": "palette-classic" },
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "smooth",
+            "lineWidth": 2.5,
+            "fillOpacity": 20,
+            "gradientMode": "opacity",
+            "spanNulls": true,
+            "showPoints": "always",
+            "pointSize": 6
+          }
+        },
+        "overrides": [
+          { "matcher": { "id": "byName", "options": "Company Website" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#10B981" } }] },
+          { "matcher": { "id": "byName", "options": "PostgreSQL Agent (Node 1)" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#14B8A6" } }] },
+          { "matcher": { "id": "byName", "options": "Payments Worker Agent (Node 2)" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#F59E0B" } }] },
+          { "matcher": { "id": "byName", "options": "Management API" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#EF4444" } }] }
+        ]
+      },
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      }
+    },
+    {
+      "id": 6,
+      "type": "table",
+      "title": "Total Downtime by Service (7d)",
+      "gridPos": { "h": 8, "w": 9, "x": 15, "y": 4 },
+      "datasource": { "type": "postgres", "uid": "anagtia-pg" },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT program_name AS \"Service\", COALESCE(SUM(downtime_minutes), 0)::int AS \"Downtime (m)\" FROM anagtia.incident_log WHERE logged_at >= NOW() - INTERVAL '7 days' AND event_type = 'incident_resolved' AND owner_team IN (${team:sqlstring}) GROUP BY program_name ORDER BY 2 DESC;"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": { "custom": { "align": "auto" } },
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "Downtime (m)" },
+            "properties": [
+              { "id": "unit", "value": "m" },
+              { "id": "min", "value": 0 },
+              { "id": "custom.cellOptions", "value": { "type": "gauge", "mode": "gradient" } },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    { "color": "#14B8A6", "value": null },
+                    { "color": "#F59E0B", "value": 10 },
+                    { "color": "#EF4444", "value": 60 }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": { "showHeader": true }
+    },
+    {
+      "id": 7,
+      "type": "table",
+      "title": "Live Service Status",
+      "gridPos": { "h": 7, "w": 24, "x": 0, "y": 12 },
+      "datasource": { "type": "postgres", "uid": "anagtia-pg" },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT program_name AS \"Service\", UPPER(type) AS \"Type\", owner_team AS \"Team\", UPPER(severity) AS \"Severity\", UPPER(last_status) AS \"Status\", COALESCE(last_latency_ms, 0) AS \"Latency (ms)\", consecutive_failures AS \"Fail\", consecutive_successes || '/' || recovery_threshold AS \"Recovery\", NULLIF(last_error, '') AS \"Last Error\", TO_CHAR(last_checked_at, 'DD/MM HH24:MI') AS \"Last Checked\" FROM anagtia.services WHERE enabled = TRUE AND owner_team IN (${team:sqlstring}) ORDER BY CASE last_status WHEN 'down' THEN 1 WHEN 'degraded' THEN 2 ELSE 3 END, program_name;"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": { "custom": { "align": "auto", "inspect": false } },
+        "overrides": [
+          { "matcher": { "id": "byName", "options": "Service" }, "properties": [{ "id": "custom.width", "value": 260 }] },
+          { "matcher": { "id": "byName", "options": "Type" }, "properties": [{ "id": "custom.width", "value": 75 }] },
+          { "matcher": { "id": "byName", "options": "Team" }, "properties": [{ "id": "custom.width", "value": 95 }] },
+          { "matcher": { "id": "byName", "options": "Latency (ms)" }, "properties": [{ "id": "custom.width", "value": 100 }] },
+          { "matcher": { "id": "byName", "options": "Fail" }, "properties": [{ "id": "custom.width", "value": 60 }] },
+          { "matcher": { "id": "byName", "options": "Recovery" }, "properties": [{ "id": "custom.width", "value": 85 }] },
+          { "matcher": { "id": "byName", "options": "Last Checked" }, "properties": [{ "id": "custom.width", "value": 120 }] },
+          {
+            "matcher": { "id": "byName", "options": "Status" },
+            "properties": [
+              { "id": "custom.width", "value": 100 },
+              { "id": "custom.cellOptions", "value": { "type": "color-background", "mode": "gradient" } },
+              {
+                "id": "mappings",
+                "value": [
+                  { "type": "value", "options": { "UP": { "color": "#10B981", "text": "UP" } } },
+                  { "type": "value", "options": { "DEGRADED": { "color": "#F59E0B", "text": "DEGRADED" } } },
+                  { "type": "value", "options": { "DOWN": { "color": "#EF4444", "text": "DOWN" } } }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": { "id": "byName", "options": "Severity" },
+            "properties": [
+              { "id": "custom.width", "value": 95 },
+              { "id": "custom.cellOptions", "value": { "type": "color-text" } },
+              {
+                "id": "mappings",
+                "value": [
+                  { "type": "value", "options": { "CRITICAL": { "color": "#EF4444", "text": "CRITICAL" } } },
+                  { "type": "value", "options": { "WARNING": { "color": "#F59E0B", "text": "WARNING" } } }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "options": { "showHeader": true, "footer": { "show": false } }
+    },
+    {
+      "id": 8,
+      "type": "table",
+      "title": "Recent Incident Log & Ollama RCA",
+      "gridPos": { "h": 13, "w": 24, "x": 0, "y": 19 },
+      "datasource": { "type": "postgres", "uid": "anagtia-pg" },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT TO_CHAR(logged_at, 'DD/MM HH24:MI') AS \"Time\", program_name AS \"Service\", owner_team AS \"Team\", event_type AS \"Event\", downtime_minutes AS \"Downtime (m)\", NULLIF(error_detail, '') AS \"Error\", NULLIF(ai_analysis, '') AS \"Ollama RCA\" FROM anagtia.incident_log WHERE $__timeFilter(logged_at) AND owner_team IN (${team:sqlstring}) ORDER BY logged_at DESC LIMIT 50;"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": { "custom": { "align": "auto", "inspect": true } },
+        "overrides": [
+          { "matcher": { "id": "byName", "options": "Time" }, "properties": [{ "id": "custom.width", "value": 110 }] },
+          { "matcher": { "id": "byName", "options": "Service" }, "properties": [{ "id": "custom.width", "value": 260 }] },
+          { "matcher": { "id": "byName", "options": "Team" }, "properties": [{ "id": "custom.width", "value": 95 }] },
+          { "matcher": { "id": "byName", "options": "Event" }, "properties": [{ "id": "custom.width", "value": 150 }] },
+          { "matcher": { "id": "byName", "options": "Downtime (m)" }, "properties": [{ "id": "custom.width", "value": 105 }] },
+          { "matcher": { "id": "byName", "options": "Error" }, "properties": [{ "id": "custom.wrapText", "value": true }, { "id": "custom.width", "value": 240 }] },
+          { "matcher": { "id": "byName", "options": "Ollama RCA" }, "properties": [{ "id": "custom.wrapText", "value": true }] }
+        ]
+      },
+      "options": { "showHeader": true }
+    },
+    {
+      "id": 9,
+      "type": "table",
+      "title": "AI Cache (Finding Kinds)",
+      "gridPos": { "h": 6, "w": 24, "x": 0, "y": 32 },
+      "datasource": { "type": "postgres", "uid": "anagtia-pg" },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT c.service_id AS \"Service\", c.error_signature AS \"Signature\", c.model AS \"Model\", c.hit_count AS \"Hits\", TO_CHAR(c.updated_at, 'DD/MM HH24:MI') AS \"Last Seen\" FROM anagtia.ai_cache c JOIN anagtia.services s ON s.service_id = c.service_id WHERE s.owner_team IN (${team:sqlstring}) ORDER BY c.hit_count DESC, c.updated_at DESC LIMIT 20;"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": { "custom": { "align": "auto" } },
+        "overrides": [
+          { "matcher": { "id": "byName", "options": "Service" }, "properties": [{ "id": "custom.width", "value": 140 }] },
+          { "matcher": { "id": "byName", "options": "Model" }, "properties": [{ "id": "custom.width", "value": 130 }] },
+          { "matcher": { "id": "byName", "options": "Hits" }, "properties": [{ "id": "custom.width", "value": 80 }] },
+          { "matcher": { "id": "byName", "options": "Last Seen" }, "properties": [{ "id": "custom.width", "value": 130 }] },
+          { "matcher": { "id": "byName", "options": "Signature" }, "properties": [{ "id": "custom.wrapText", "value": true }] }
+        ]
+      },
+      "options": { "showHeader": true }
+    }
+  ]
+}

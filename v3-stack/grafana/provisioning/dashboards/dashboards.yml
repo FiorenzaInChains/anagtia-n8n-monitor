@@ -1,0 +1,14 @@
+apiVersion: 1
+
+# Tells Grafana where to auto-load dashboard JSON files from
+providers:
+  - name: Anagtia Dashboards
+    orgId: 1
+    folder: Anagtia
+    type: file
+    disableDeletion: false
+    editable: true
+    updateIntervalSeconds: 30
+    allowUiUpdates: true
+    options:
+      path: /etc/grafana/provisioning/dashboards/json
