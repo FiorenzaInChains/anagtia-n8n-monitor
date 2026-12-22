@@ -97,8 +97,15 @@ Ready-to-import CSV templates are provided in `docs/`:
 * **Architecture & Trade-offs:** See [Architecture & Design Decisions](docs/DESIGN_DECISIONS.md) for the rationale behind V1 → V2 → V3.1.
 * **Company Implementation Playbook:** See [Company Implementation Guide](docs/IMPLEMENTATION_GUIDE.md) for VPN topology, Linux `systemd` agent setup, Slack bot scopes, and Dead Man's Switch monitoring.
 
+## 📊 Observability Dashboard (Grafana)
+Anagtia V3.1 ships with an auto-provisioned **Grafana** dashboard (*Dashboard as Code* via `v3-stack/grafana/provisioning/`), backed by a dedicated **read-only** PostgreSQL role (`anagtia_reader`, `SELECT`-only access):
+* **Live KPIs & Team Filter:** Dynamic `Team` dropdown (`All`, `backend`, `dba`, `web-ops`) filtering all 9 panels.
+* **Telemetry & SLA:** Live service status, 24h uptime %, smooth latency time-series, and 7-day downtime per service.
+* **AI Insights:** Recent incident log with **Ollama RCA** output and **`anagtia.ai_cache`** hit tracking.
+
+Open **`http://localhost:3000`** after `docker compose up -d` using `GRAFANA_ADMIN_USER` / `GRAFANA_ADMIN_PASSWORD` from `.env`.
+
 ## 🔮 Future Improvements
-- **Observability Dashboard:** Connect Grafana or Metabase directly to `anagtia.check_metrics` and `anagtia.incident_log` for uptime % and MTTR charts.
 - **Controlled Auto-Remediation:** Trigger safe runbooks (e.g., container/service restart with max-retry caps) via signed agent endpoints.
 
 ## 📁 Repository Structure
@@ -108,6 +115,7 @@ anagtia-n8n-monitor/
 ├── .gitignore
 ├── LICENSE
 ├── README.md
+├── grafana_v3.png                       # Grafana observability dashboard screenshot
 ├── service.png                          # V1.1 workflow screenshot
 ├── service_v2.png                       # V2.0 workflow screenshot
 ├── service_v3.png                       # V3.1 workflow screenshot
@@ -118,13 +126,22 @@ anagtia-n8n-monitor/
 │   ├── incident_log_template.csv        # V2 Google Sheets template (Incident_Log)
 │   └── services_template.csv            # V2 Google Sheets template (Services)
 ├── v3-stack/
-│   ├── .env.v3.example                  # Sample environment variables for V3
-│   ├── docker-compose.yml               # PostgreSQL + n8n + Ollama + Python Agent
-│   ├── init.sql                         # Full V3.1 PostgreSQL schema, functions & seed data
+│   ├── .env.v3.example                  # Sample environment variables for V3 + Grafana
+│   ├── docker-compose.yml               # PostgreSQL + n8n + Ollama + Python Agent + Grafana
+│   ├── init.sql                         # Full V3.1 PostgreSQL schema, functions, seed & reader role
 │   ├── migrations_v3_1.sql              # Incremental migration & functions for V3.0 -> V3.1
-│   └── agent/
-│       ├── Dockerfile                   # Non-root Python 3.12 Alpine container
-│       └── agent.py                     # Zero-dependency HTTP health & log agent
+│   ├── migrations_grafana_reader.sql    # Read-only PostgreSQL role (anagtia_reader) for Grafana
+│   ├── agent/
+│   │   ├── Dockerfile                   # Non-root Python 3.12 Alpine container
+│   │   └── agent.py                     # Threaded zero-deps HTTP health & log agent
+│   └── grafana/
+│       └── provisioning/
+│           ├── datasources/
+│           │   └── postgres.yml         # Auto-provisioned read-only Postgres datasource
+│           └── dashboards/
+│               ├── dashboards.yml       # Auto-provisioning dashboard provider
+│               └── json/
+│                   └── anagtia_v3_overview.json  # 9-panel NOC & AI cache dashboard
 └── workflows/
     ├── anagtia_v1.1_workflow.json       # V1.1 zero-dependency PoC
     ├── anagtia_v2_workflow.json         # V2.0 Google Sheets stateful monitor
@@ -141,6 +158,9 @@ anagtia-n8n-monitor/
 
 ### V1.1 — Proof of Concept (Zero-Dependency)
 ![Anagtia V1 Workflow](service.png)
+
+### Grafana — Service & Local AI Observability Dashboard
+![Anagtia Grafana Dashboard](grafana_v3.png)
 
 *Note: Greyed-out nodes in n8n execution views represent conditional branches that were correctly skipped during that specific run.*
 

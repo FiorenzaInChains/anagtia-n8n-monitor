@@ -1,0 +1,19 @@
+apiVersion: 1
+
+# Auto-provisions a read-only PostgreSQL datasource for Anagtia V3.1
+datasources:
+  - name: Anagtia PostgreSQL
+    uid: anagtia-pg
+    type: postgres
+    access: proxy
+    url: postgres:5432
+    user: ${GRAFANA_DB_USER}
+    secureJsonData:
+      password: ${GRAFANA_DB_PASSWORD}
+    jsonData:
+      database: ${POSTGRES_DB}
+      sslmode: disable
+      postgresVersion: 1600
+      timescaledb: false
+    isDefault: true
+    editable: true

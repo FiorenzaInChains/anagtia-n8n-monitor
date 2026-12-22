@@ -37,7 +37,7 @@ services:
       postgres:
         condition: service_healthy
 
-  # Local LLM engine for async root-cause analysis (reachable internally at http://ollama:11434)
+  # Local LLM engine for async root-cause analysis (http://ollama:11434 internally)
   ollama:
     image: ollama/ollama:latest
     restart: unless-stopped
@@ -58,7 +58,29 @@ services:
       AGENT_TOKEN: ${ANAGTIA_AGENT_TOKEN}
       ALLOWED_SERVICES: "postgresql,nginx,redis,payments-worker"
 
+  # Auto-provisioned read-only observability dashboard (http://localhost:3000)
+  grafana:
+    image: grafana/grafana-oss:latest
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/provisioning/dashboards/json/anagtia_v3_overview.json
+      GRAFANA_DB_USER: ${GRAFANA_DB_USER}
+      GRAFANA_DB_PASSWORD: ${GRAFANA_DB_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - grafana_v3_data:/var/lib/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+
 volumes:
   postgres_v3_data:
   n8n_v3_data:
   ollama_v3_data:
+  grafana_v3_data:
