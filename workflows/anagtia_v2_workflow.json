@@ -12,77 +12,77 @@
           ]
         }
       },
+      "id": "dae10d31-b2f5-49d4-9d2e-73cede9f4f1f",
+      "name": "HourlyCheck",
       "type": "n8n-nodes-base.scheduleTrigger",
-      "typeVersion": 1.4,
       "position": [
-        3616,
-        1600
+        -176,
+        -16
       ],
-      "id": "63bc9099-1850-480d-b129-c9ecfdd18bb3",
-      "name": "HourlyCheck"
+      "typeVersion": 1.4
     },
     {
       "parameters": {
         "documentId": {
           "__rl": true,
-          "value": "YOUR_GOOGLE_SHEET_ID",
-          "mode": "id"
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID"
         },
         "sheetName": {
           "__rl": true,
-          "value": "Services",
-          "mode": "name"
+          "mode": "name",
+          "value": "Services"
         },
         "options": {}
       },
+      "id": "a9869965-d44d-48da-b0c3-21532ef0722d",
+      "name": "LoadServices",
       "type": "n8n-nodes-base.googleSheets",
-      "typeVersion": 4.5,
       "position": [
-        3840,
-        1600
+        48,
+        -16
       ],
-      "id": "cca2b360-3641-449a-91fc-c6754e7b24cd",
-      "name": "LoadServices"
+      "typeVersion": 4.5
     },
     {
       "parameters": {
         "jsCode": "// Filters enabled services and normalizes default thresholds\nconst items = $input.all().map(i => i.json);\n\nreturn items\n  .filter(row => {\n    const flag = String(row.enabled ?? 'true').trim().toLowerCase();\n    return flag !== 'false' && flag !== '0' && flag !== 'no';\n  })\n  .map((row, idx) => ({\n    json: {\n      service_id: String(row.service_id || `svc-${idx + 1}`),\n      program_name: String(row.program_name || 'Unnamed Service'),\n      type: String(row.type || 'http').trim().toLowerCase(),\n      target: String(row.target || '').trim(),\n      expected_text: String(row.expected_text || '').trim(),\n      owner_team: String(row.owner_team || 'default').trim(),\n      severity: String(row.severity || 'warning').trim().toLowerCase(),\n      slack_channel: String(row.slack_channel || 'ops-alerts').trim().replace(/^#/, ''),\n      recipient: String(row.recipient || '').trim(),\n      max_latency_ms: Number(row.max_latency_ms) > 0 ? Number(row.max_latency_ms) : 2000,\n      cooldown_minutes: Number(row.cooldown_minutes) > 0 ? Number(row.cooldown_minutes) : 240,\n      last_status: String(row.last_status || 'up').trim().toLowerCase(),\n      consecutive_failures: Number(row.consecutive_failures) || 0,\n      incident_started_at: String(row.incident_started_at || '').trim(),\n      last_alert_at: String(row.last_alert_at || '').trim()\n    }\n  }))\n  .filter(item => item.json.target.length > 0);"
       },
+      "id": "fca27873-82c6-4932-8a27-1c38c55459bb",
+      "name": "NormalizeServices",
       "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
       "position": [
-        4064,
-        1600
+        272,
+        -16
       ],
-      "id": "5d50f373-3bec-4d04-bc11-f361391645d8",
-      "name": "NormalizeServices"
+      "typeVersion": 2
     },
     {
       "parameters": {
         "options": {}
       },
+      "id": "787ddad4-9c0a-453d-a1e0-ab657322574d",
+      "name": "ServiceLoop",
       "type": "n8n-nodes-base.splitInBatches",
-      "typeVersion": 3,
       "position": [
-        4352,
-        1600
+        560,
+        -16
       ],
-      "id": "27077fdd-b6ec-492f-b707-283780d6200d",
-      "name": "ServiceLoop"
+      "typeVersion": 3
     },
     {
       "parameters": {
         "mode": "runOnceForEachItem",
         "jsCode": "return {\n  json: {\n    ...$json,\n    _started_at: Date.now()\n  }\n};"
       },
+      "id": "1de4dc2a-fe3e-4e1e-bcfa-5150aa40e016",
+      "name": "PrepCheckTimer",
       "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
       "position": [
-        4576,
-        1760
+        784,
+        144
       ],
-      "id": "e75493b3-f7ad-4b86-b7c9-ad2b9202dbc7",
-      "name": "PrepCheckTimer"
+      "typeVersion": 2
     },
     {
       "parameters": {
@@ -96,18 +96,18 @@
                   "typeValidation": "strict",
                   "version": 4
                 },
+                "combinator": "and",
                 "conditions": [
                   {
-                    "leftValue": "={{ $json.type }}",
-                    "rightValue": "http",
+                    "id": "22222222-1111-4111-8111-111111111101",
                     "operator": {
                       "type": "string",
                       "operation": "equals"
                     },
-                    "id": "22222222-1111-4111-8111-111111111101"
+                    "leftValue": "={{ $json.type }}",
+                    "rightValue": "http"
                   }
-                ],
-                "combinator": "and"
+                ]
               }
             },
             {
@@ -118,32 +118,32 @@
                   "typeValidation": "strict",
                   "version": 4
                 },
+                "combinator": "and",
                 "conditions": [
                   {
-                    "leftValue": "={{ $json.type }}",
-                    "rightValue": "ssh",
+                    "id": "22222222-1111-4111-8111-111111111102",
                     "operator": {
                       "type": "string",
                       "operation": "equals"
                     },
-                    "id": "22222222-1111-4111-8111-111111111102"
+                    "leftValue": "={{ $json.type }}",
+                    "rightValue": "ssh"
                   }
-                ],
-                "combinator": "and"
+                ]
               }
             }
           ]
         },
         "options": {}
       },
+      "id": "d000fba6-e2b6-4e49-9a89-d6c0d2b8766c",
+      "name": "RouteCheckType",
       "type": "n8n-nodes-base.switch",
-      "typeVersion": 3.5,
       "position": [
-        4800,
-        1760
+        1008,
+        144
       ],
-      "id": "3794384c-ec84-453b-92eb-5239ee1cba87",
-      "name": "RouteCheckType"
+      "typeVersion": 3.5
     },
     {
       "parameters": {
@@ -158,14 +158,14 @@
           "timeout": 10000
         }
       },
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.5,
-      "position": [
-        5040,
-        1664
-      ],
-      "id": "1973a07c-88f4-4315-abae-b73d65eff74b",
+      "id": "be19325c-63d9-44e1-a54a-1b9c0403a1dd",
       "name": "CheckHTTP",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [
+        1248,
+        48
+      ],
+      "typeVersion": 4.5,
       "onError": "continueErrorOutput",
       "notes": "fullResponse=true exposes statusCode & body; neverError=true catches 4xx/5xx cleanly; timeout=10s."
     },
@@ -173,14 +173,14 @@
       "parameters": {
         "command": "={{ $json.target }}"
       },
-      "type": "n8n-nodes-base.ssh",
-      "typeVersion": 1,
-      "position": [
-        5040,
-        1872
-      ],
-      "id": "d8b6dc89-720c-4e8d-a512-c4da40b1b1c9",
+      "id": "cd4954eb-e433-402e-9ebf-bc665e2378dd",
       "name": "CheckSSH",
+      "type": "n8n-nodes-base.ssh",
+      "position": [
+        1248,
+        256
+      ],
+      "typeVersion": 1,
       "onError": "continueErrorOutput",
       "notes": "Executes remote health command over SSH. Configure your SSH credentials on this node."
     },
@@ -188,14 +188,14 @@
       "parameters": {
         "jsCode": "const meta = $('PrepCheckTimer').first().json;\nconst result = $input.first().json || {};\n\nconst latencyMs = Math.max(1, Date.now() - (meta._started_at || Date.now()));\nconst statusCode = typeof result.statusCode === 'number' ? result.statusCode : null;\nconst hasNetworkError = Boolean(result.error) || (statusCode === null && Boolean(result.message));\nconst errorMsg = result.error?.message || (hasNetworkError ? result.message : null);\n\nlet isUp = false;\nlet detail = null;\n\nif (meta.type === 'http') {\n  const httpOk = !hasNetworkError && statusCode !== null && statusCode >= 200 && statusCode < 300;\n  if (!httpOk) {\n    detail = errorMsg || (statusCode !== null ? `HTTP ${statusCode}` : 'HTTP request failed');\n  } else if (meta.expected_text) {\n    const rawBody = result.body !== undefined ? result.body : result.data;\n    const bodyText = typeof rawBody === 'string' ? rawBody : JSON.stringify(rawBody ?? '');\n    if (!bodyText.includes(meta.expected_text)) {\n      detail = `Expected body text \"${meta.expected_text}\" not found`;\n    } else {\n      isUp = true;\n    }\n  } else {\n    isUp = true;\n  }\n} else if (meta.type === 'ssh') {\n  const exitCode = typeof result.code === 'number' ? result.code : 0;\n  const sshOk = !hasNetworkError && exitCode === 0 && !result.stderr;\n  if (sshOk) {\n    isUp = true;\n  } else {\n    detail = errorMsg || result.stderr || `SSH exit code ${exitCode}`;\n  }\n}\n\nlet checkStatus = 'down';\nif (isUp) {\n  checkStatus = latencyMs > meta.max_latency_ms ? 'degraded' : 'up';\n  if (checkStatus === 'degraded') {\n    detail = `High latency: ${latencyMs}ms (threshold ${meta.max_latency_ms}ms)`;\n  }\n}\n\nconst { _started_at, ...cleanMeta } = meta;\n\nreturn [\n  {\n    json: {\n      ...cleanMeta,\n      check_status: checkStatus,\n      final_status: checkStatus,\n      latency_ms: latencyMs,\n      status_code: statusCode,\n      error_detail: detail || '',\n      checked_at: new Date().toISOString()\n    }\n  }\n];"
       },
+      "id": "46b7a433-9fa7-42c2-9560-ac90891d23e9",
+      "name": "RecordCheckResult",
       "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
       "position": [
-        5264,
-        1760
+        1472,
+        144
       ],
-      "id": "1fe3c38f-91d6-44c1-9a79-9b706df7c218",
-      "name": "RecordCheckResult"
+      "typeVersion": 2
     },
     {
       "parameters": {
@@ -206,71 +206,71 @@
             "typeValidation": "strict",
             "version": 4
           },
+          "combinator": "and",
           "conditions": [
             {
               "id": "22222222-1111-4111-8111-111111111103",
-              "leftValue": "={{ $json.check_status }}",
-              "rightValue": "down",
               "operator": {
                 "type": "string",
                 "operation": "equals"
-              }
+              },
+              "leftValue": "={{ $json.check_status }}",
+              "rightValue": "down"
             }
-          ],
-          "combinator": "and"
+          ]
         },
         "options": {}
       },
+      "id": "128c5a8f-c7f9-436e-8f6a-edc945ad3ab0",
+      "name": "FilterNeedsRetry",
       "type": "n8n-nodes-base.if",
-      "typeVersion": 2.4,
       "position": [
-        5536,
-        1600
+        1744,
+        -16
       ],
-      "id": "4258f6ed-7df8-4d1d-8342-ed4ccd421826",
-      "name": "FilterNeedsRetry"
+      "typeVersion": 2.4
     },
     {
       "parameters": {
         "amount": 60
       },
-      "type": "n8n-nodes-base.wait",
-      "typeVersion": 1.1,
-      "position": [
-        5776,
-        1456
-      ],
-      "id": "d688672b-17ed-4ac7-b95b-363298c02862",
+      "id": "e4cc0d66-c8b5-4826-9b76-0b8bd3641d95",
       "name": "Wait60Sec",
-      "webhookId": "195f4da1-71f6-43cb-85f8-bcc6f9ba00bb",
+      "type": "n8n-nodes-base.wait",
+      "position": [
+        1984,
+        -160
+      ],
+      "webhookId": "75a26f37-5e54-4c4d-bc99-dcaf284bda76",
+      "typeVersion": 1.1,
       "notes": "Single collective 60s pause for all failed services before re-verification."
     },
     {
       "parameters": {
         "options": {}
       },
+      "id": "bd5f1086-5b02-4336-abce-3fca84a2083e",
+      "name": "RetryLoop",
       "type": "n8n-nodes-base.splitInBatches",
-      "typeVersion": 3,
       "position": [
-        6000,
-        1456
+        2208,
+        -160
       ],
-      "id": "7334fc6b-70bc-40e5-be6c-8d09b8e89a16",
-      "name": "RetryLoop"
+      "typeVersion": 3
     },
     {
       "parameters": {
         "mode": "runOnceForEachItem",
         "jsCode": "return {\n  json: {\n    ...$json,\n    _started_at: Date.now()\n  }\n};"
       },
+      "id": "915aeba4-4293-4361-8305-bbbb10dafd39",
+      "name": "PrepRetryTimer",
       "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
       "position": [
-        6224,
-        1632
+        2432,
+        16
       ],
-      "id": "83e79aad-7a10-4a0e-926c-bad64cf0b68d",
-      "name": "PrepRetryTimer"
+      "typeVersion": 2
     },
     {
       "parameters": {
@@ -284,18 +284,18 @@
                   "typeValidation": "strict",
                   "version": 4
                 },
+                "combinator": "and",
                 "conditions": [
                   {
-                    "leftValue": "={{ $json.type }}",
-                    "rightValue": "http",
+                    "id": "22222222-1111-4111-8111-111111111104",
                     "operator": {
                       "type": "string",
                       "operation": "equals"
                     },
-                    "id": "22222222-1111-4111-8111-111111111104"
+                    "leftValue": "={{ $json.type }}",
+                    "rightValue": "http"
                   }
-                ],
-                "combinator": "and"
+                ]
               }
             },
             {
@@ -306,32 +306,32 @@
                   "typeValidation": "strict",
                   "version": 4
                 },
+                "combinator": "and",
                 "conditions": [
                   {
-                    "leftValue": "={{ $json.type }}",
-                    "rightValue": "ssh",
+                    "id": "22222222-1111-4111-8111-111111111105",
                     "operator": {
                       "type": "string",
                       "operation": "equals"
                     },
-                    "id": "22222222-1111-4111-8111-111111111105"
+                    "leftValue": "={{ $json.type }}",
+                    "rightValue": "ssh"
                   }
-                ],
-                "combinator": "and"
+                ]
               }
             }
           ]
         },
         "options": {}
       },
+      "id": "6d12e68a-b43a-47f4-835a-9e8e145b2278",
+      "name": "RouteRetryType",
       "type": "n8n-nodes-base.switch",
-      "typeVersion": 3.5,
       "position": [
-        6448,
-        1632
+        2656,
+        16
       ],
-      "id": "ec079948-65ad-43a5-9289-378e8c8467c6",
-      "name": "RouteRetryType"
+      "typeVersion": 3.5
     },
     {
       "parameters": {
@@ -346,117 +346,117 @@
           "timeout": 10000
         }
       },
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.5,
-      "position": [
-        6688,
-        1536
-      ],
-      "id": "8ea93498-7067-4e8f-a8e0-2346f64160b9",
+      "id": "77b6e549-ca99-4f6d-9bb3-5cce668df2d7",
       "name": "CheckHTTPRetry",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [
+        2896,
+        -80
+      ],
+      "typeVersion": 4.5,
       "onError": "continueErrorOutput"
     },
     {
       "parameters": {
         "command": "={{ $json.target }}"
       },
-      "type": "n8n-nodes-base.ssh",
-      "typeVersion": 1,
-      "position": [
-        6688,
-        1728
-      ],
-      "id": "b957e30e-2614-4f04-9ed6-1933c5fab678",
+      "id": "bf755e7a-0d70-4642-9e87-c259087a63cf",
       "name": "CheckSSHRetry",
+      "type": "n8n-nodes-base.ssh",
+      "position": [
+        2896,
+        112
+      ],
+      "typeVersion": 1,
       "onError": "continueErrorOutput"
     },
     {
       "parameters": {
         "jsCode": "const meta = $('PrepRetryTimer').first().json;\nconst result = $input.first().json || {};\n\nconst latencyMs = Math.max(1, Date.now() - (meta._started_at || Date.now()));\nconst statusCode = typeof result.statusCode === 'number' ? result.statusCode : null;\nconst hasNetworkError = Boolean(result.error) || (statusCode === null && Boolean(result.message));\nconst errorMsg = result.error?.message || (hasNetworkError ? result.message : null);\n\nlet isUp = false;\nlet detail = null;\n\nif (meta.type === 'http') {\n  const httpOk = !hasNetworkError && statusCode !== null && statusCode >= 200 && statusCode < 300;\n  if (!httpOk) {\n    detail = errorMsg || (statusCode !== null ? `HTTP ${statusCode}` : 'HTTP retry failed');\n  } else if (meta.expected_text) {\n    const rawBody = result.body !== undefined ? result.body : result.data;\n    const bodyText = typeof rawBody === 'string' ? rawBody : JSON.stringify(rawBody ?? '');\n    if (!bodyText.includes(meta.expected_text)) {\n      detail = `Expected body text \"${meta.expected_text}\" not found`;\n    } else {\n      isUp = true;\n    }\n  } else {\n    isUp = true;\n  }\n} else if (meta.type === 'ssh') {\n  const exitCode = typeof result.code === 'number' ? result.code : 0;\n  const sshOk = !hasNetworkError && exitCode === 0 && !result.stderr;\n  if (sshOk) {\n    isUp = true;\n  } else {\n    detail = errorMsg || result.stderr || `SSH retry exit code ${exitCode}`;\n  }\n}\n\nlet finalStatus = 'down';\nif (isUp) {\n  finalStatus = latencyMs > meta.max_latency_ms ? 'degraded' : 'up';\n  if (finalStatus === 'degraded') {\n    detail = `Recovered with high latency: ${latencyMs}ms`;\n  }\n}\n\nconst { _started_at, ...cleanMeta } = meta;\n\nreturn [\n  {\n    json: {\n      ...cleanMeta,\n      final_status: finalStatus,\n      latency_ms: latencyMs,\n      status_code: statusCode,\n      error_detail: detail || '',\n      checked_at: new Date().toISOString()\n    }\n  }\n];"
       },
+      "id": "13ef2d3c-a7ad-4e66-ba88-3044f0a42acf",
+      "name": "RecordRetryResult",
       "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
       "position": [
-        6928,
-        1632
+        3136,
+        16
       ],
-      "id": "9d81537b-821e-4559-919f-0d40219eef73",
-      "name": "RecordRetryResult"
+      "typeVersion": 2
     },
     {
       "parameters": {},
+      "id": "f03bd81c-9d7b-40aa-97ca-315844fd956c",
+      "name": "SkipRetry",
       "type": "n8n-nodes-base.noOp",
-      "typeVersion": 1,
       "position": [
-        5776,
-        1888
+        1984,
+        272
       ],
-      "id": "93676b82-156e-4620-9a42-44bf5995f610",
-      "name": "SkipRetry"
+      "typeVersion": 1
     },
     {
       "parameters": {},
+      "id": "70ce4c68-b411-4b12-ab95-ae8e46da8148",
+      "name": "MergeAllResults",
       "type": "n8n-nodes-base.merge",
-      "typeVersion": 3,
       "position": [
-        7200,
-        1488
+        3408,
+        -128
       ],
-      "id": "46164953-b722-4182-aa83-ec1bbdb0a298",
-      "name": "MergeAllResults"
+      "typeVersion": 3
     },
     {
       "parameters": {
         "jsCode": "// Stateful Incident Engine\n// Compares current status against persisted Google Sheets state to handle:\n// - Incident Opening (up/degraded -> down)\n// - Cooldown Deduplication (down -> down)\n// - Automatic Recovery & Downtime Calculation (down -> up/degraded)\n// - Latency Degradation Alerts (up -> degraded)\n\nconst now = Date.now();\nconst nowIso = new Date(now).toISOString();\n\nreturn $input.all().map(({ json: svc }) => {\n  const prevStatus = (svc.last_status || 'up').toLowerCase();\n  const currStatus = (svc.final_status || svc.check_status || 'up').toLowerCase();\n  const cooldownMs = (Number(svc.cooldown_minutes) || 240) * 60 * 1000;\n  const lastAlertMs = svc.last_alert_at ? Date.parse(svc.last_alert_at) : 0;\n  const cooldownElapsed = !lastAlertMs || Number.isNaN(lastAlertMs) || (now - lastAlertMs >= cooldownMs);\n\n  let action = 'healthy_no_alert';\n  let notify = false;\n  let logEvent = false;\n  let consecutiveFailures = Number(svc.consecutive_failures) || 0;\n  let incidentStartedAt = svc.incident_started_at || '';\n  let lastAlertAt = svc.last_alert_at || '';\n  let downtimeMinutes = 0;\n\n  if (currStatus === 'down' && prevStatus !== 'down') {\n    action = 'incident_opened';\n    notify = true;\n    logEvent = true;\n    consecutiveFailures += 1;\n    incidentStartedAt = nowIso;\n    lastAlertAt = nowIso;\n  } else if (currStatus === 'down' && prevStatus === 'down') {\n    consecutiveFailures += 1;\n    if (!incidentStartedAt) incidentStartedAt = nowIso;\n    if (cooldownElapsed) {\n      action = 'incident_reminder';\n      notify = true;\n      lastAlertAt = nowIso;\n    } else {\n      action = 'suppressed_cooldown';\n    }\n  } else if (currStatus !== 'down' && prevStatus === 'down') {\n    action = 'incident_resolved';\n    notify = true;\n    logEvent = true;\n    const startedMs = incidentStartedAt ? Date.parse(incidentStartedAt) : 0;\n    downtimeMinutes = startedMs && !Number.isNaN(startedMs)\n      ? Math.max(1, Math.round((now - startedMs) / 60000))\n      : 0;\n    consecutiveFailures = 0;\n    incidentStartedAt = '';\n    lastAlertAt = '';\n  } else if (currStatus === 'degraded' && prevStatus === 'up') {\n    action = 'latency_degraded';\n    notify = true;\n    logEvent = true;\n    consecutiveFailures = 0;\n    lastAlertAt = nowIso;\n  } else {\n    consecutiveFailures = 0;\n    if (currStatus === 'up') {\n      incidentStartedAt = '';\n    }\n  }\n\n  const sendEmail = notify &&\n    svc.severity === 'critical' &&\n    ['incident_opened', 'incident_reminder', 'incident_resolved'].includes(action);\n\n  return {\n    json: {\n      ...svc,\n      prev_status: prevStatus,\n      curr_status: currStatus,\n      action,\n      notify,\n      log_event: logEvent,\n      send_email: sendEmail,\n      consecutive_failures: consecutiveFailures,\n      incident_started_at: incidentStartedAt,\n      last_alert_at: lastAlertAt,\n      downtime_minutes: downtimeMinutes,\n      checked_at: nowIso\n    }\n  };\n});"
       },
+      "id": "3531525f-cdc1-42e4-ba13-9322eb79fddb",
+      "name": "EvaluateIncidentState",
       "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
       "position": [
-        7424,
-        1488
+        3632,
+        -128
       ],
-      "id": "d73a53d1-a3f5-4a65-9a8f-2bf7c6b09f1f",
-      "name": "EvaluateIncidentState"
+      "typeVersion": 2
     },
     {
       "parameters": {
         "operation": "update",
         "documentId": {
           "__rl": true,
-          "value": "YOUR_GOOGLE_SHEET_ID",
-          "mode": "id"
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID"
         },
         "sheetName": {
           "__rl": true,
-          "value": "Services",
-          "mode": "name"
+          "mode": "name",
+          "value": "Services"
         },
         "columns": {
-          "mappingMode": "defineBelow",
           "value": {
+            "last_error": "={{ $json.error_detail }}",
             "service_id": "={{ $json.service_id }}",
             "last_status": "={{ $json.curr_status }}",
+            "last_alert_at": "={{ $json.last_alert_at }}",
             "last_checked_at": "={{ $json.checked_at }}",
             "last_latency_ms": "={{ $json.latency_ms }}",
-            "consecutive_failures": "={{ $json.consecutive_failures }}",
             "incident_started_at": "={{ $json.incident_started_at }}",
-            "last_alert_at": "={{ $json.last_alert_at }}",
-            "last_error": "={{ $json.error_detail }}"
+            "consecutive_failures": "={{ $json.consecutive_failures }}"
           },
+          "mappingMode": "defineBelow",
           "matchingColumns": [
             "service_id"
           ]
         },
         "options": {}
       },
+      "id": "0fbda0b3-bc5e-4892-a85a-d232b68a1874",
+      "name": "UpdateServiceState",
       "type": "n8n-nodes-base.googleSheets",
-      "typeVersion": 4.5,
       "position": [
-        7696,
-        1424
+        3904,
+        -192
       ],
-      "id": "9d03e98f-f090-49dd-82f7-c4d3fcd6540f",
-      "name": "UpdateServiceState"
+      "typeVersion": 4.5
     },
     {
       "parameters": {
@@ -467,68 +467,68 @@
             "typeValidation": "strict",
             "version": 4
           },
+          "combinator": "and",
           "conditions": [
             {
               "id": "22222222-1111-4111-8111-111111111106",
-              "leftValue": "={{ $json.log_event }}",
               "operator": {
                 "type": "boolean",
                 "operation": "true",
                 "singleValue": true
-              }
+              },
+              "leftValue": "={{ $json.log_event }}"
             }
-          ],
-          "combinator": "and"
+          ]
         },
         "options": {}
       },
+      "id": "aacc7211-6161-42d6-b77b-6641de926832",
+      "name": "FilterLogEvents",
       "type": "n8n-nodes-base.if",
-      "typeVersion": 2.4,
       "position": [
-        7696,
-        1648
+        3904,
+        32
       ],
-      "id": "b2e62b50-31ee-4338-b178-a34a5a834750",
-      "name": "FilterLogEvents"
+      "typeVersion": 2.4
     },
     {
       "parameters": {
         "operation": "append",
         "documentId": {
           "__rl": true,
-          "value": "YOUR_GOOGLE_SHEET_ID",
-          "mode": "id"
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID"
         },
         "sheetName": {
           "__rl": true,
-          "value": "Incident_Log",
-          "mode": "name"
+          "mode": "name",
+          "value": "Incident_Log"
         },
         "columns": {
-          "mappingMode": "defineBelow",
           "value": {
-            "timestamp": "={{ $json.checked_at }}",
-            "service_id": "={{ $json.service_id }}",
-            "program_name": "={{ $json.program_name }}",
-            "owner_team": "={{ $json.owner_team }}",
-            "event_type": "={{ $json.action }}",
             "status": "={{ $json.curr_status }}",
             "severity": "={{ $json.severity }}",
+            "timestamp": "={{ $json.checked_at }}",
+            "event_type": "={{ $json.action }}",
             "latency_ms": "={{ $json.latency_ms }}",
-            "downtime_minutes": "={{ $json.downtime_minutes }}",
-            "error_detail": "={{ $json.error_detail }}"
-          }
+            "owner_team": "={{ $json.owner_team }}",
+            "service_id": "={{ $json.service_id }}",
+            "error_detail": "={{ $json.error_detail }}",
+            "program_name": "={{ $json.program_name }}",
+            "downtime_minutes": "={{ $json.downtime_minutes }}"
+          },
+          "mappingMode": "defineBelow"
         },
         "options": {}
       },
+      "id": "ea7525fe-b4de-4e15-9389-8a47d84d5114",
+      "name": "AppendIncidentLog",
       "type": "n8n-nodes-base.googleSheets",
-      "typeVersion": 4.5,
       "position": [
-        7920,
-        1648
+        4128,
+        32
       ],
-      "id": "0639c879-b7dc-4b8a-b6a2-635153f68224",
-      "name": "AppendIncidentLog"
+      "typeVersion": 4.5
     },
     {
       "parameters": {
@@ -539,64 +539,64 @@
             "typeValidation": "strict",
             "version": 4
           },
+          "combinator": "and",
           "conditions": [
             {
               "id": "22222222-1111-4111-8111-111111111107",
-              "leftValue": "={{ $json.notify }}",
               "operator": {
                 "type": "boolean",
                 "operation": "true",
                 "singleValue": true
-              }
+              },
+              "leftValue": "={{ $json.notify }}"
             }
-          ],
-          "combinator": "and"
+          ]
         },
         "options": {}
       },
+      "id": "4887a7c9-40af-45ac-aaf8-430948e65d3a",
+      "name": "FilterNotify",
       "type": "n8n-nodes-base.if",
-      "typeVersion": 2.4,
       "position": [
-        8176,
-        1808
+        4384,
+        192
       ],
-      "id": "0e81cd05-ecb9-416a-beb0-24e6c507d2fd",
-      "name": "FilterNotify"
+      "typeVersion": 2.4
     },
     {
       "parameters": {
         "mode": "runOnceForEachItem",
         "jsCode": "const bt = '`';\nconst badges = {\n  incident_opened: '🔴 INCIDENT OPENED',\n  incident_reminder: '🟠 ONGOING OUTAGE (REMINDER)',\n  incident_resolved: '🟢 SERVICE RECOVERED',\n  latency_degraded: '🟡 HIGH LATENCY / DEGRADED'\n};\n\nconst title = badges[$json.action] || '⚠️ SERVICE UPDATE';\nconst details = $json.action === 'incident_resolved'\n  ? `Downtime: *${$json.downtime_minutes} min* | Latency: *${$json.latency_ms}ms*`\n  : `Error: ${bt}${$json.error_detail || 'N/A'}${bt} | Latency: *${$json.latency_ms}ms*`;\n\nconst slackText = [\n  `*${title}* — *${$json.program_name}*`,\n  `• Team: ${bt}${$json.owner_team}${bt} | Severity: *${$json.severity.toUpperCase()}* | Protocol: ${bt}${$json.type.toUpperCase()}${bt}`,\n  `• Target: ${bt}${$json.target}${bt}`,\n  `• ${details}`\n].join('\\n');\n\nreturn {\n  json: {\n    ...$json,\n    slack_text: slackText\n  }\n};"
       },
+      "id": "e8da4277-7a0f-427c-86a0-da1679ef86d2",
+      "name": "BuildSlackAlert",
       "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
       "position": [
-        8416,
-        1584
+        4624,
+        -32
       ],
-      "id": "b5b66054-ba3a-4250-9689-242396d95c5d",
-      "name": "BuildSlackAlert"
+      "typeVersion": 2
     },
     {
       "parameters": {
         "select": "channel",
         "channelId": {
           "__rl": true,
-          "value": "={{ $json.slack_channel }}",
-          "mode": "name"
+          "mode": "name",
+          "value": "={{ $json.slack_channel }}"
         },
         "text": "={{ $json.slack_text }}",
         "otherOptions": {}
       },
-      "type": "n8n-nodes-base.slack",
-      "typeVersion": 2.2,
-      "position": [
-        8656,
-        1584
-      ],
-      "id": "b5aaa417-a642-4638-8f28-e31581412271",
+      "id": "8f55d941-fe77-4aee-abe5-585f15f2da71",
       "name": "SendSlackNotification",
-      "webhookId": "2224c137-20f5-464c-b0a4-2bd64ca5608d",
+      "type": "n8n-nodes-base.slack",
+      "position": [
+        4864,
+        -32
+      ],
+      "webhookId": "20a90faa-8a34-4f66-ba5f-6c1545d2dc40",
+      "typeVersion": 2.2,
       "onError": "continueRegularOutput",
       "notes": "Sends real-time alerts, cooldown reminders, latency warnings, and recovery notices to the team Slack channel."
     },
@@ -609,42 +609,42 @@
             "typeValidation": "strict",
             "version": 4
           },
+          "combinator": "and",
           "conditions": [
             {
               "id": "22222222-1111-4111-8111-111111111108",
-              "leftValue": "={{ $json.send_email }}",
               "operator": {
                 "type": "boolean",
                 "operation": "true",
                 "singleValue": true
-              }
+              },
+              "leftValue": "={{ $json.send_email }}"
             }
-          ],
-          "combinator": "and"
+          ]
         },
         "options": {}
       },
+      "id": "9f46d9b8-f696-4dfd-b2b6-e8ca2ec26d92",
+      "name": "FilterCriticalEmail",
       "type": "n8n-nodes-base.if",
-      "typeVersion": 2.4,
       "position": [
-        8416,
-        1840
+        4624,
+        224
       ],
-      "id": "7b89193c-4584-4216-a42e-cc6fb1371cba",
-      "name": "FilterCriticalEmail"
+      "typeVersion": 2.4
     },
     {
       "parameters": {
         "jsCode": "// Team-based Routing Matrix for Critical HTML Digest Emails\nconst TEAM_ROUTING = {\n  backend: \"backend-team@example.com, it-ops@example.com\",\n  dba: \"dba-team@example.com, it-ops@example.com\",\n  \"web-ops\": \"webops@example.com, it-ops@example.com\",\n  default: \"admin@example.com, it-ops@example.com\"\n};\n\nconst items = $input.all().map(i => i.json);\nif (items.length === 0) return [];\n\nconst checkedAt = new Date().toISOString().slice(0, 16).replace(\"T\", \" \") + \" UTC\";\n\nconst groups = {};\nfor (const svc of items) {\n  const toEmail = svc.recipient || TEAM_ROUTING[svc.owner_team] || TEAM_ROUTING.default;\n  const team = svc.owner_team || \"general\";\n  const key = `${team}::${toEmail}`;\n  if (!groups[key]) {\n    groups[key] = { team, to_email: toEmail, services: [] };\n  }\n  groups[key].services.push(svc);\n}\n\nconst escapeHtml = (str) => String(str ?? \"\")\n  .replace(/&/g, \"&amp;\")\n  .replace(/</g, \"&lt;\")\n  .replace(/>/g, \"&gt;\");\n\nreturn Object.values(groups).map(group => {\n  const allResolved = group.services.every(s => s.action === 'incident_resolved');\n  const count = group.services.length;\n\n  const rowsHtml = group.services.map(s => {\n    const isResolved = s.action === 'incident_resolved';\n    const badgeColor = isResolved ? '#15803d' : '#b91c1c';\n    const detailText = isResolved\n      ? `Recovered after ${s.downtime_minutes} min`\n      : (s.error_detail || 'Check failed');\n    return `\n    <tr>\n      <td style=\"padding:8px;border:1px solid #ddd;\"><b>${escapeHtml(s.program_name)}</b></td>\n      <td style=\"padding:8px;border:1px solid #ddd;\">${escapeHtml(s.type.toUpperCase())}</td>\n      <td style=\"padding:8px;border:1px solid #ddd;color:${badgeColor};\"><b>${escapeHtml(s.action.toUpperCase())}</b></td>\n      <td style=\"padding:8px;border:1px solid #ddd;\">${escapeHtml(s.latency_ms)} ms</td>\n      <td style=\"padding:8px;border:1px solid #ddd;\">${escapeHtml(detailText)}</td>\n    </tr>`;\n  }).join(\"\");\n\n  const html = `\n    <h2>🐍 Anagtia Critical Service Digest</h2>\n    <p>Team: <b>${escapeHtml(group.team)}</b> &mdash; Events: <b>${count}</b> (${escapeHtml(checkedAt)})</p>\n    <table style=\"border-collapse:collapse;width:100%;font-family:Arial,sans-serif;font-size:14px;\">\n      <thead>\n        <tr style=\"background:#f3f4f6;text-align:left;\">\n          <th style=\"padding:8px;border:1px solid #ddd;\">Service</th>\n          <th style=\"padding:8px;border:1px solid #ddd;\">Type</th>\n          <th style=\"padding:8px;border:1px solid #ddd;\">Event</th>\n          <th style=\"padding:8px;border:1px solid #ddd;\">Latency</th>\n          <th style=\"padding:8px;border:1px solid #ddd;\">Detail</th>\n        </tr>\n      </thead>\n      <tbody>${rowsHtml}</tbody>\n    </table>\n    <br>\n    <p style=\"color:#6b7280;font-size:12px;\">Generated automatically by Anagtia v2 Incident Monitor.</p>\n  `;\n\n  const names = group.services.map(s => s.program_name).join(\", \");\n  const subject = allResolved\n    ? `✅ [RESOLVED] Anagtia (${group.team}): ${names}`\n    : `🚨 [CRITICAL] Anagtia (${group.team}): ${count} service incident(s) - ${names}`;\n\n  return {\n    json: {\n      to_email: group.to_email,\n      team: group.team,\n      subject,\n      html\n    }\n  };\n});"
       },
+      "id": "f906e870-74f9-4207-b60a-ce2c97ce28e3",
+      "name": "BuildEmailDigest",
       "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
       "position": [
-        8656,
-        1840
+        4864,
+        224
       ],
-      "id": "fb65e17b-11c8-467b-b61d-89ef7cbff239",
-      "name": "BuildEmailDigest"
+      "typeVersion": 2
     },
     {
       "parameters": {
@@ -654,15 +654,15 @@
         "html": "={{ $json.html }}",
         "options": {}
       },
-      "type": "n8n-nodes-base.emailSend",
-      "typeVersion": 2.1,
-      "position": [
-        8896,
-        1840
-      ],
-      "id": "643af94e-5601-4a51-a60e-b3ad1bd95f74",
+      "id": "750befbd-ca49-4557-9776-e1540f515fa5",
       "name": "SendEmailDigest",
-      "webhookId": "ba29bb4b-9779-4a77-8578-60d6d900b977",
+      "type": "n8n-nodes-base.emailSend",
+      "position": [
+        5104,
+        224
+      ],
+      "webhookId": "49f930ae-3cb1-4092-8ef8-96fdb5b026c4",
+      "typeVersion": 2.1,
       "onError": "continueRegularOutput",
       "notes": "Sends consolidated HTML digest emails for critical outages and recoveries."
     },
@@ -673,14 +673,14 @@
         "width": 520,
         "color": 7
       },
+      "id": "81014a45-aeae-46ce-a90d-e40404b22007",
+      "name": "OverviewStickyNote",
       "type": "n8n-nodes-base.stickyNote",
-      "typeVersion": 1,
       "position": [
-        2992,
-        1456
+        -800,
+        -160
       ],
-      "id": "8ee62e96-80ff-43fa-a42a-c83668379338",
-      "name": "OverviewStickyNote"
+      "typeVersion": 1
     },
     {
       "parameters": {
@@ -689,14 +689,14 @@
         "width": 680,
         "color": 5
       },
+      "id": "7fe248c2-9411-4b01-ad03-175155b463f0",
+      "name": "Step1StickyNote",
       "type": "n8n-nodes-base.stickyNote",
-      "typeVersion": 1,
       "position": [
-        3568,
-        1456
+        -224,
+        -160
       ],
-      "id": "4c85f294-163d-4d14-8d1b-f6d6d1a33258",
-      "name": "Step1StickyNote"
+      "typeVersion": 1
     },
     {
       "parameters": {
@@ -705,14 +705,14 @@
         "width": 680,
         "color": 3
       },
+      "id": "a41cbe16-1d47-4433-aa0a-28be5c36fdc8",
+      "name": "SheetSchemaStickyNote",
       "type": "n8n-nodes-base.stickyNote",
-      "typeVersion": 1,
       "position": [
-        3568,
-        1808
+        -224,
+        192
       ],
-      "id": "063dbfcc-7164-4fd4-b482-07a368d182b6",
-      "name": "SheetSchemaStickyNote"
+      "typeVersion": 1
     },
     {
       "parameters": {
@@ -721,14 +721,14 @@
         "width": 1120,
         "color": 6
       },
+      "id": "01ce5d8c-47d0-462e-9cd8-dd150c42e480",
+      "name": "Step2StickyNote",
       "type": "n8n-nodes-base.stickyNote",
-      "typeVersion": 1,
       "position": [
-        4304,
-        1456
+        512,
+        -160
       ],
-      "id": "af47111b-bab9-4a38-9819-622bcf8e9c2d",
-      "name": "Step2StickyNote"
+      "typeVersion": 1
     },
     {
       "parameters": {
@@ -737,14 +737,14 @@
         "width": 1600,
         "color": 2
       },
+      "id": "7b753363-7f0f-4728-aab8-2aa9b66880e1",
+      "name": "Step3StickyNote",
       "type": "n8n-nodes-base.stickyNote",
-      "typeVersion": 1,
       "position": [
-        5488,
-        1296
+        1696,
+        -320
       ],
-      "id": "34db9af8-f0cd-4cb6-a353-0b5881f050c1",
-      "name": "Step3StickyNote"
+      "typeVersion": 1
     },
     {
       "parameters": {
@@ -753,14 +753,14 @@
         "width": 920,
         "color": 4
       },
+      "id": "02471a4e-cc2f-4c79-b4b2-d4d4321b7ec1",
+      "name": "Step4StickyNote",
       "type": "n8n-nodes-base.stickyNote",
-      "typeVersion": 1,
       "position": [
-        7152,
-        1296
+        3360,
+        -320
       ],
-      "id": "c964546b-3692-4e19-aaa8-f5710c29a4f2",
-      "name": "Step4StickyNote"
+      "typeVersion": 1
     },
     {
       "parameters": {
@@ -768,92 +768,30 @@
         "height": 760,
         "width": 960
       },
+      "id": "f13148b2-cfdb-480f-8711-df3972937e4c",
+      "name": "Step5StickyNote",
       "type": "n8n-nodes-base.stickyNote",
-      "typeVersion": 1,
       "position": [
-        8128,
-        1296
+        4336,
+        -320
       ],
-      "id": "a9592e62-2e18-4d4b-ba2f-d8be1206a496",
-      "name": "Step5StickyNote"
+      "typeVersion": 1
     }
   ],
   "pinData": {},
   "connections": {
-    "HourlyCheck": {
+    "CheckSSH": {
       "main": [
         [
           {
-            "node": "LoadServices",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "LoadServices": {
-      "main": [
-        [
-          {
-            "node": "NormalizeServices",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "NormalizeServices": {
-      "main": [
-        [
-          {
-            "node": "ServiceLoop",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "ServiceLoop": {
-      "main": [
-        [
-          {
-            "node": "FilterNeedsRetry",
+            "node": "RecordCheckResult",
             "type": "main",
             "index": 0
           }
         ],
         [
           {
-            "node": "PrepCheckTimer",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "PrepCheckTimer": {
-      "main": [
-        [
-          {
-            "node": "RouteCheckType",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "RouteCheckType": {
-      "main": [
-        [
-          {
-            "node": "CheckHTTP",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "CheckSSH",
+            "node": "RecordCheckResult",
             "type": "main",
             "index": 0
           }
@@ -878,64 +816,6 @@
         ]
       ]
     },
-    "CheckSSH": {
-      "main": [
-        [
-          {
-            "node": "RecordCheckResult",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "RecordCheckResult",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "RecordCheckResult": {
-      "main": [
-        [
-          {
-            "node": "ServiceLoop",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "FilterNeedsRetry": {
-      "main": [
-        [
-          {
-            "node": "Wait60Sec",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "SkipRetry",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Wait60Sec": {
-      "main": [
-        [
-          {
-            "node": "RetryLoop",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
     "RetryLoop": {
       "main": [
         [
@@ -954,47 +834,78 @@
         ]
       ]
     },
-    "PrepRetryTimer": {
+    "SkipRetry": {
       "main": [
         [
           {
-            "node": "RouteRetryType",
+            "node": "MergeAllResults",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Wait60Sec": {
+      "main": [
+        [
+          {
+            "node": "RetryLoop",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "RouteRetryType": {
+    "HourlyCheck": {
       "main": [
         [
           {
-            "node": "CheckHTTPRetry",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "CheckSSHRetry",
+            "node": "LoadServices",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "CheckHTTPRetry": {
+    "ServiceLoop": {
       "main": [
         [
           {
-            "node": "RecordRetryResult",
+            "node": "FilterNeedsRetry",
             "type": "main",
             "index": 0
           }
         ],
         [
           {
-            "node": "RecordRetryResult",
+            "node": "PrepCheckTimer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "FilterNotify": {
+      "main": [
+        [
+          {
+            "node": "BuildSlackAlert",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "FilterCriticalEmail",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "LoadServices": {
+      "main": [
+        [
+          {
+            "node": "NormalizeServices",
             "type": "main",
             "index": 0
           }
@@ -1019,6 +930,166 @@
         ]
       ]
     },
+    "CheckHTTPRetry": {
+      "main": [
+        [
+          {
+            "node": "RecordRetryResult",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "RecordRetryResult",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "PrepCheckTimer": {
+      "main": [
+        [
+          {
+            "node": "RouteCheckType",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "PrepRetryTimer": {
+      "main": [
+        [
+          {
+            "node": "RouteRetryType",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "RouteCheckType": {
+      "main": [
+        [
+          {
+            "node": "CheckHTTP",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "CheckSSH",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "RouteRetryType": {
+      "main": [
+        [
+          {
+            "node": "CheckHTTPRetry",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "CheckSSHRetry",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "BuildSlackAlert": {
+      "main": [
+        [
+          {
+            "node": "SendSlackNotification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "FilterLogEvents": {
+      "main": [
+        [
+          {
+            "node": "AppendIncidentLog",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MergeAllResults": {
+      "main": [
+        [
+          {
+            "node": "EvaluateIncidentState",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "BuildEmailDigest": {
+      "main": [
+        [
+          {
+            "node": "SendEmailDigest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "FilterNeedsRetry": {
+      "main": [
+        [
+          {
+            "node": "Wait60Sec",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "SkipRetry",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "NormalizeServices": {
+      "main": [
+        [
+          {
+            "node": "ServiceLoop",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "RecordCheckResult": {
+      "main": [
+        [
+          {
+            "node": "ServiceLoop",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
     "RecordRetryResult": {
       "main": [
         [
@@ -1030,22 +1101,11 @@
         ]
       ]
     },
-    "SkipRetry": {
+    "FilterCriticalEmail": {
       "main": [
         [
           {
-            "node": "MergeAllResults",
-            "type": "main",
-            "index": 1
-          }
-        ]
-      ]
-    },
-    "MergeAllResults": {
-      "main": [
-        [
-          {
-            "node": "EvaluateIncidentState",
+            "node": "BuildEmailDigest",
             "type": "main",
             "index": 0
           }
@@ -1072,93 +1132,18 @@
           }
         ]
       ]
-    },
-    "FilterLogEvents": {
-      "main": [
-        [
-          {
-            "node": "AppendIncidentLog",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "FilterNotify": {
-      "main": [
-        [
-          {
-            "node": "BuildSlackAlert",
-            "type": "main",
-            "index": 0
-          },
-          {
-            "node": "FilterCriticalEmail",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "BuildSlackAlert": {
-      "main": [
-        [
-          {
-            "node": "SendSlackNotification",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "FilterCriticalEmail": {
-      "main": [
-        [
-          {
-            "node": "BuildEmailDigest",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "BuildEmailDigest": {
-      "main": [
-        [
-          {
-            "node": "SendEmailDigest",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
     }
   },
   "active": false,
   "settings": {
     "executionOrder": "v1",
-    "binaryMode": "separate",
-    "availableInMCP": true
+    "binaryMode": "separate"
   },
-  "versionId": "8d5cf65a-567d-4571-b4fd-b55c3fdb532a",
+  "versionId": "4141615f-a2a2-460e-81a2-5b4efa248c20",
   "meta": {
-    "templateCredsSetupCompleted": true,
-    "instanceId": "c8111c6edd7b0544a5d7c526ca4131a11b7ccbe5323720c554ec286b841bdcb1"
+    "instanceId": "ad7d168f878bc83ff6ec9521447e1668f27fef412cb6a0fda778ef722dbb29d6"
   },
   "nodeGroups": [],
-  "id": "sthHnyU1VHCuZM3T",
-  "tags": [
-    {
-      "updatedAt": "2026-11-14T10:41:12.832Z",
-      "createdAt": "2026-11-14T10:41:12.832Z",
-      "id": "mCZOq1dnFt2sNwI0",
-      "name": "anagtia"
-    },
-    {
-      "updatedAt": "2026-12-09T11:37:33.062Z",
-      "createdAt": "2026-12-09T11:37:33.062Z",
-      "id": "ieKy0wL4vJYIkMpt",
-      "name": "v2.0.0"
-    }
-  ]
+  "id": "ndAS0kuosivlh2xY",
+  "tags": []
 }
